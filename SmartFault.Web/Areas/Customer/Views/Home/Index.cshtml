@@ -1,0 +1,60 @@
+@model CustomerHomeVm
+@{
+    ViewData["Title"] = "Ana Sayfa";
+    ViewData["Active"] = "home";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+    <div>
+        <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Tekrar hoş geldiniz, @Model.CustomerName.Split(' ')[0]</h1>
+        <p class="text-muted small mb-0">Yeni bir elektrik arızası bildirin veya mevcut kayıtlarınızı takip edin.</p>
+    </div>
+    <a class="btn btn-info text-white" asp-controller="Faults" asp-action="Report"><i class="bi bi-plus-lg me-1"></i>Arıza Bildir</a>
+</div>
+
+@* Faz 10 / Adım 4: liste artık SmartFault.Api üzerinden — API'ye ulaşılamazsa
+   "kaydınız yok" ile "veri alınamadı" karıştırılmasın diye bir banner gösterilir
+   (bkz. Faz 5 analizi, "yanlış güven" riski). *@
+@if (TempData["DashboardError"] is string err)
+{
+    <div class="alert alert-danger small">@err</div>
+}
+
+<div class="row g-3">
+    <div class="col-4"><partial name="_StatCard" model="@(new StatCardVm("Kayıtlarım", Model.Total.ToString(), "", "bi-file-earmark-text", "#163356"))" /></div>
+    <div class="col-4"><partial name="_StatCard" model="@(new StatCardVm("Açık", Model.Open.ToString(), "aktif", "bi-hourglass-split", "#ea580c"))" /></div>
+    <div class="col-4"><partial name="_StatCard" model="@(new StatCardVm("Giderilen", Model.Resolved.ToString(), "", "bi-check-circle", "#15803d"))" /></div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div><div class="card-title">Arıza Kayıtlarım</div><div class="card-subtitle">En son bildirimleriniz</div></div>
+                <a class="small fw-semibold text-decoration-none" asp-controller="Faults" asp-action="Index">Tümünü gör</a>
+            </div>
+            <div class="list-group list-group-flush">
+                @foreach (var f in Model.MyFaults)
+                {
+                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-3" asp-controller="Faults" asp-action="Details" asp-route-id="@f.Id">
+                        <span class="cell-id">@f.Id</span>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="fw-medium small">@f.CategoryName</div>
+                            <div class="text-muted text-truncate" style="font-size:.75rem">@f.Address</div>
+                        </div>
+                        <partial name="_StatusBadge" model="f.Status" />
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header"><div class="card-title">Son Bildirimler</div></div>
+            @foreach (var n in Model.Notifications.Take(3))
+            {
+                <partial name="_NotificationItem" model="n" />
+            }
+        </div>
+    </div>
+</div>

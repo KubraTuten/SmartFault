@@ -1,0 +1,128 @@
+@model ReportsVm
+@{
+    ViewData["Title"] = "Raporlar ve Analiz";
+    ViewData["Active"] = "reports";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div><h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Raporlar ve Analiz</h1>
+        <p class="text-muted small mb-0">Şebeke performansı · @Model.RangeLabel</p></div>
+    @* Tarih aralığı: Özet, Öncelik ve Kategori bölümlerini etkiler. Aylık Trend ve
+       Ekip Performansı her zaman tüm zamanlar üzerinden gösterilir. CSV dışa aktarım
+       aynı aralığı kullanır (PDF yerine — yeni NuGet paketi gerektirmiyor). *@
+    <form method="get" id="reportRange" class="d-flex gap-2">
+        <select name="range" class="form-select form-select-sm" style="width:auto" aria-label="Tarih aralığı">
+            <option value="" selected="@(Model.SelectedRange == "")">Tüm zamanlar</option>
+            <option value="30g" selected="@(Model.SelectedRange == "30g")">Son 30 gün</option>
+            <option value="90g" selected="@(Model.SelectedRange == "90g")">Son 90 gün</option>
+            <option value="12ay" selected="@(Model.SelectedRange == "12ay")">Son 12 ay</option>
+        </select>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="ExportCsv" asp-route-range="@Model.SelectedRange"
+           title="Raporun tamamını CSV olarak indir">
+            <i class="bi bi-download me-1"></i>CSV Dışa Aktar
+        </a>
+    </form>
+</div>
+
+<div class="row g-3 mb-1">
+    <div class="col-6 col-lg-3"><partial name="_StatCard" model="@(new StatCardVm("Kaydedilen Arıza", Model.FaultsLogged.ToString("N0"), "", "bi-lightning-charge", "#163356"))" /></div>
+    <div class="col-6 col-lg-3"><partial name="_StatCard" model="@(new StatCardVm("Giderilen", Model.Resolved.ToString("N0"), $"%{Model.ResolvedPercent}", "bi-check2-circle", "#15803d"))" /></div>
+    <div class="col-6 col-lg-3"><partial name="_StatCard" model="@(new StatCardVm("Ort. Çözüm", "—", "", "bi-clock-history", "#2b6cb0"))" /></div>
+    <div class="col-6 col-lg-3"><partial name="_StatCard" model="@(new StatCardVm("Giderilmeyen", Model.Unresolved.ToString("N0"), "", "bi-exclamation-triangle", "#ea580c"))" /></div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-7"><div class="card h-100"><div class="card-header"><div class="card-title">Aylık Arıza Hacmi</div><div class="card-subtitle">Bildirilen ve çözülen · son 6 ay</div></div><div class="card-body"><canvas id="cMonthly" height="130"></canvas></div></div></div>
+    <div class="col-lg-5"><div class="card h-100"><div class="card-header"><div class="card-title">Öncelik Dağılımı</div></div><div class="card-body d-flex align-items-center justify-content-center"><canvas id="cPriority" height="200"></canvas></div></div></div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-12"><div class="card h-100"><div class="card-header"><div class="card-title">Kategorilere Göre Arızalar</div></div><div class="card-body"><canvas id="cCategory" height="90"></canvas></div></div></div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header"><div class="card-title">Ekip Performansı</div><div class="card-subtitle">Ekip başına tamamlanan ve aktif iş emirleri</div></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Ekip</th><th class="text-center">Tamamlanan</th><th class="text-center">Aktif</th><th class="text-center">Müşteri Puanı</th><th class="text-center">Ort. Çözüm</th><th class="text-center">Zamanında Oranı</th></tr></thead>
+            <tbody>
+                @if (Model.TeamPerformance.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted small py-4">Henüz ekip yok.</td></tr>
+                }
+                @foreach (var r in Model.TeamPerformance)
+                {
+                    <tr>
+                        <td class="fw-medium small">@r.Team</td>
+                        <td class="text-center small">@r.Completed</td>
+                        <td class="text-center small">@r.Active</td>
+                        @* YENİ: Müşteri puanı artık Operations tarafında görünüyor. Ortalama,
+                           mevcut Fault.AssignedTeam bağlantısı üzerinden hesaplanıyor —
+                           yeni tablo/kolon yok. Hiç puan yoksa uydurma sayı değil "—". *@
+                        <td class="text-center small">
+                            @if (r.AvgRating is double avg)
+                            {
+                                <span class="text-warning">
+                                    @for (var i = 1; i <= 5; i++)
+                                    {
+                                        <i class="bi @(i <= Math.Round(avg) ? "bi-star-fill" : "bi-star")" style="font-size:.7rem"></i>
+                                    }
+                                </span>
+                                <span class="fw-semibold ms-1">@avg.ToString("0.0")</span>
+                                <span class="text-muted" style="font-size:.7rem">(@r.RatedCount)</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                        @* DÜZELTİLDİ: DB'de WorkOrder'ın ne zaman tamamlandığını tutan bir zaman damgası
+                           yok, bu yüzden ortalama çözüm süresi / zamanında teslim oranı hesaplanamıyor —
+                           uydurma bir sayı yerine "—" gösteriliyor. *@
+                        <td class="text-center small text-muted">—</td>
+                        <td class="text-center small text-muted">—</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script nonce="@Context.GetCspNonce()">
+        // Tarih aralığı seçilince formu gönderir (satır içi onchange yerine — nonce'lu CSP).
+        document.getElementById("reportRange")?.querySelector("select")
+            ?.addEventListener("change", function () { this.form.submit(); });
+
+        // DÜZELTİLDİ: Bu chart'lar artık hard-coded dizi değil, controller'ın ReportService
+        // üzerinden gerçek Faults/WorkOrders tablolarından hesapladığı verileri kullanıyor.
+        const grid = "#eef1f6";
+        new Chart(document.getElementById("cMonthly"), {
+            type: "bar",
+            data: {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MonthlyLabels)),
+                datasets: [
+                    { label:"Bildirilen", data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MonthlyReported)), backgroundColor:"#2b6cb0", borderRadius:4 },
+                    { label:"Çözülen", data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.MonthlyResolved)), backgroundColor:"#15803d", borderRadius:4 } ]
+            },
+            options: { plugins:{legend:{position:"bottom"}}, scales:{ y:{grid:{color:grid},beginAtZero:true,ticks:{precision:0}}, x:{grid:{display:false}} } }
+        });
+        new Chart(document.getElementById("cPriority"), {
+            type: "doughnut",
+            data: {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PriorityLabels)),
+                datasets:[{ data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.PriorityCounts)), backgroundColor:["#64748b","#2b6cb0","#ea580c","#c81e1e"] }]
+            },
+            options: { plugins:{legend:{position:"bottom",labels:{boxWidth:10,font:{size:10}}}}, cutout:"58%" }
+        });
+        new Chart(document.getElementById("cCategory"), {
+            type: "bar",
+            data: {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.CategoryLabels)),
+                datasets:[{ label:"Arıza", data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.CategoryCounts)), backgroundColor:"#2b6cb0", borderRadius:4 }]
+            },
+            options: { plugins:{legend:{display:false}}, scales:{ y:{grid:{color:grid},beginAtZero:true,ticks:{precision:0}}, x:{grid:{display:false}} } }
+        });
+    </script>
+}

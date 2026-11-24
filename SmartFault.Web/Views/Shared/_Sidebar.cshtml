@@ -1,0 +1,41 @@
+@model string
+@{
+    // Only used by _Layout.cshtml (Operations portal — sidebar shell).
+    var portal = Model ?? "Operations";
+    var active = (ViewData["Active"] as string) ?? "";
+
+    // (key, controller, action, label, icon)
+    var nav = new (string, string, string, string, string)[]
+    {
+        ("dashboard", "Home", "Index", "Kontrol Paneli", "bi-house"),
+        ("faults", "Faults", "Index", "Arıza Kayıtları", "bi-lightning-charge"),
+        ("ai", "AiAnalysis", "Index", "Yapay Zeka Analizi", "bi-robot"),
+        ("workorders", "WorkOrders", "Index", "İş Emirleri", "bi-clipboard-check"),
+        ("map", "Home", "Map", "Arıza Haritası", "bi-geo-alt"),
+        ("outages", "Outages", "Index", "Planlı Kesintiler", "bi-calendar-event"),
+        ("teams", "Teams", "Index", "Ekipler ve Personel", "bi-people"),
+        ("users", "Users", "Index", "Kullanıcılar ve Roller", "bi-person-badge"),
+        ("reports", "Reports", "Index", "Raporlar", "bi-bar-chart"),
+        ("logs", "Logs", "Index", "Sistem Kayıtları", "bi-journal-text"),
+    };
+}
+<aside class="sf-sidebar" id="sfSidebar">
+    <div class="sf-brand">
+        <span class="sf-brand-mark"><i class="bi bi-lightning-charge-fill"></i></span>
+        <div class="lh-1">
+            <div class="fw-bold text-white" style="font-size:.85rem">SmartFault</div>
+            <div class="text-uppercase" style="font-size:.6rem;letter-spacing:.08em;color:#64748b">Operasyon Portalı</div>
+        </div>
+    </div>
+
+    <div class="sf-nav-group-label">Menü</div>
+    <nav>
+        @foreach (var item in nav)
+        {
+            <a class="sf-nav-link @(active == item.Item1 ? "active" : "")"
+               asp-area="@portal" asp-controller="@item.Item2" asp-action="@item.Item3">
+                <i class="bi @item.Item5"></i>@Html.Raw(item.Item4)
+            </a>
+        }
+    </nav>
+</aside>

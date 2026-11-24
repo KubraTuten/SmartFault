@@ -1,0 +1,46 @@
+@model List<FieldWorkOrderListItemApiModel>
+@{
+    ViewData["Title"] = "Görevlerim";
+    ViewData["Active"] = "tasks";
+    // Reddedilen iş artık bu ekibin işi değildir — açık listede görünmez.
+    // Beklemedeki iş görünür; rozeti durumu anlatır.
+    var open = Model.Where(t => t.Status.IsOpen()).ToList();
+    var done = Model.Where(t => t.Status == WorkOrderStatus.Completed).ToList();
+}
+
+<div class="mb-3"><h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Görevlerim</h1>
+    <p class="text-muted small mb-0">@open.Count açık · @(ViewData["TeamName"] as string ?? "Atanmamış") ekibine atandı</p></div>
+
+@foreach (var t in open)
+{
+    <a class="card mb-2 text-decoration-none d-block" asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id">
+        <div class="card-body py-3">
+            <div class="d-flex align-items-center gap-3">
+                <span class="sf-marker" style="position:static;width:1rem;height:1rem;background:var(--sf-@(t.Priority == Priority.Critical ? "crit" : t.Priority == Priority.High ? "high" : t.Priority == Priority.Medium ? "med" : "low"))"></span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="fw-semibold small">@t.Location</div>
+                    <div class="text-muted text-truncate" style="font-size:.75rem">@t.Id · arıza @t.FaultId · termin @t.DueOn.ToString("HH:mm")</div>
+                </div>
+                <div class="text-end d-flex flex-column align-items-end gap-1">
+                    <partial name="_PriorityBadge" model="t.Priority" />
+                    <partial name="_WorkOrderBadge" model="t.Status" />
+                </div>
+            </div>
+        </div>
+    </a>
+}
+
+@if (done.Any())
+{
+    <div class="text-uppercase-label mt-4 mb-2">Tamamlanan</div>
+    @foreach (var t in done)
+    {
+        <a class="card mb-2 text-decoration-none d-block opacity-75" asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id">
+            <div class="card-body py-2 d-flex align-items-center gap-3">
+                <i class="bi bi-check-circle-fill" style="color:var(--sf-green)"></i>
+                <div class="flex-grow-1 min-w-0"><div class="fw-semibold small">@t.Location</div><div class="text-muted" style="font-size:.72rem">@t.Id</div></div>
+                <partial name="_WorkOrderBadge" model="t.Status" />
+            </div>
+        </a>
+    }
+}

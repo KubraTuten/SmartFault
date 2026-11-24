@@ -1,0 +1,82 @@
+@model SmartFault.Web.Services.Api.FieldProfileApiModel
+
+@{
+    ViewData["Title"] = "Profil";
+    ViewData["Active"] = "profile";
+
+    string initials = "FE";
+    if (!string.IsNullOrEmpty(Model?.Name))
+    {
+        var parts = Model.Name.Trim().Split(' ');
+        if (parts.Length >= 2)
+        {
+            initials = $"{parts[0][0]}{parts[^1][0]}".ToUpper();
+        }
+        else if (parts.Length == 1 && parts[0].Length >= 2)
+        {
+            initials = parts[0].Substring(0, 2).ToUpper();
+        }
+    }
+}
+
+<h1 class="h4 fw-bold" style="color:var(--sf-navy-800)">Profilim</h1>
+<p class="text-muted small">Hesap ve iletişim bilgileriniz.</p>
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="sf-avatar" style="width:4rem;height:4rem;font-size:1.25rem">@initials</span>
+                    <div>
+                        <div class="fw-bold fs-5" style="color:var(--sf-navy-800)">@(Model?.Name ?? "Saha Teknisyeni")</div>
+                        <div class="text-muted small">@(Model?.RoleTitle ?? "Saha Teknisyeni") · @(Model?.Team ?? "Atanmamış")</div>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <div class="p-3 bg-light rounded mb-3">
+                        <div class="fw-semibold small mb-1">Yeni iş emri kabulü</div>
+                        <div class="text-muted small">Durum: <strong>@(Model?.Status.Label() ?? "Çevrimdışı")</strong></div>
+                    </div>
+
+                    @if (TempData["ProfileSuccess"] is string profOk)
+                    {
+                        <div class="alert alert-success small">@profOk</div>
+                    }
+                    @if (TempData["ProfileError"] is string profErr)
+                    {
+                        <div class="alert alert-danger small">@profErr</div>
+                    }
+                    <form asp-action="SaveProfile" method="post">
+                        @Html.AntiForgeryToken()
+                        <label class="form-label text-uppercase-label">Ad Soyad</label>
+                        <input name="name" class="form-control mb-3" value="@Model?.Name" required>
+
+                        <div class="mb-3">
+                            <partial name="_PhoneField" model="@PhoneFieldVm.FromStored("phone", Model?.Phone, "Telefon")" />
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <div class="border rounded p-2 text-center">
+                                    <div class="fw-bold fs-5">@(Model?.ActiveOrders ?? 0)</div>
+                                    <small class="text-muted">Aktif İş Emri</small>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="border rounded p-2 text-center">
+                                    <div class="fw-bold fs-5">@(Model?.CompletedOrders ?? 0)</div>
+                                    <small class="text-muted">Tamamlanan</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-info text-white">Değişiklikleri Kaydet</button>
+                        <a class="btn btn-outline-secondary" asp-area="" asp-controller="Account" asp-action="ChangePassword">Şifre Değiştir</a>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

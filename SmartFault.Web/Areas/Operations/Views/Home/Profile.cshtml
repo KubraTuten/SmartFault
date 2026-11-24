@@ -1,0 +1,75 @@
+@model SmartFault.Web.Services.Api.MyProfileApiModel
+@{
+    ViewData["Title"] = "Profilim";
+    ViewData["Active"] = "";
+
+    string initials = "OP";
+    if (!string.IsNullOrEmpty(Model?.Name))
+    {
+        var parts = Model.Name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 2)
+        {
+            initials = $"{parts[0][0]}{parts[^1][0]}".ToUpper();
+        }
+        else if (parts.Length == 1 && parts[0].Length >= 2)
+        {
+            initials = parts[0].Substring(0, 2).ToUpper();
+        }
+    }
+}
+
+<h1 class="h4 fw-bold mb-3" style="color:var(--sf-navy-800)">Profilim</h1>
+
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <span class="sf-avatar mx-auto mb-3" style="width:5rem;height:5rem;font-size:1.6rem">@initials</span>
+                <h2 class="h6 fw-bold mb-0">@(Model?.Name ?? "Operasyon Kullanıcısı")</h2>
+                <p class="text-muted small mb-2">Operasyon Portalı</p>
+                <span class="badge-status st-assigned">Operasyon Portalı</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        @if (TempData["ProfileSuccess"] is string profOk)
+        {
+            <div class="alert alert-success small">@profOk</div>
+        }
+        @if (TempData["ProfileError"] is string profErr)
+        {
+            <div class="alert alert-danger small">@profErr</div>
+        }
+        <div class="card mb-3">
+            <div class="card-header"><div class="card-title">Hesap Bilgileri</div></div>
+            <div class="card-body">
+                <form asp-action="SaveProfile" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="row g-3">
+                        <div class="col-sm-6"><label class="text-uppercase-label">Ad Soyad</label><input name="name" class="form-control form-control-sm" value="@Model?.Name" required></div>
+                        <div class="col-sm-6"><label class="text-uppercase-label">E-posta</label><input class="form-control form-control-sm" value="@Model?.Email" readonly title="E-posta buradan değiştirilemez — giriş kimliğinizdir."></div>
+                        <div class="col-sm-6"><partial name="_PhoneField" model="@PhoneFieldVm.FromStored("phone", Model?.Phone, "Telefon")" /></div>
+                        <div class="col-sm-6"><label class="text-uppercase-label">Son Aktiflik</label><input class="form-control form-control-sm" value="@(Model?.LastActive?.ToString("dd.MM.yyyy HH:mm") ?? "Hiç")" readonly></div>
+                    </div>
+                    <div class="mt-3"><button type="submit" class="btn btn-primary btn-sm">Değişiklikleri Kaydet</button></div>
+                </form>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header"><div class="card-title">Güvenlik</div></div>
+            <div class="card-body d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-secondary btn-sm" asp-area="" asp-controller="Account" asp-action="ChangePassword"><i class="bi bi-key me-1"></i>Şifre Değiştir</a>
+                @*2FA henüz uygulanmadığı için kullanıcıya aktifmiş gibi gösterilmemektedir. *@
+                <button class="btn btn-outline-secondary btn-sm" disabled
+                        title="İki adımlı doğrulama henüz kullanılamıyor. Ayrı bir öncelik olarak planlanmıştır.">
+                    <i class="bi bi-shield-check me-1"></i>İki Adımlı Doğrulama
+                    <span class="badge bg-secondary ms-1" style="font-size:.6rem">Yakında</span>
+                </button>
+                <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="ms-auto">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-box-arrow-right me-1"></i>Çıkış Yap</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

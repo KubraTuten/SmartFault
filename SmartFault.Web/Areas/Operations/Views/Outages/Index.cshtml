@@ -1,0 +1,384 @@
+@using SmartFault.Web.Models.ViewModels.Operations
+@using SmartFault.Web.Services
+@model List<OutageRowVm>
+@{
+    ViewData["Title"] = "Planlı Kesintiler";
+    ViewData["Active"] = "outages";
+
+    var teams = ViewBag.Teams as List<TeamApiModel> ?? new();
+    var q = ViewData["Query"] as string;
+    var selectedStatus = ViewData["SelectedStatus"] as OutageStatus?;
+    var hasFilter = !string.IsNullOrEmpty(q) || selectedStatus is not null;
+    var total = (int)ViewData["TotalCount"]!;
+
+    // Takvim penceresinden hesaplanan "şu anki" durum — operatörün işaretlediği
+    // Status ile karıştırılmasın diye ayrı ve daha soluk gösteriliyor.
+    (string Text, string Css) BucketBadge(OutageBucket b) => b switch
+    {
+        OutageBucket.Active => ("Şu anda aktif", "st-inprogress"),
+        OutageBucket.Upcoming => ("Yaklaşan", "st-reviewed"),
+        OutageBucket.Completed => ("Geçmiş", "st-completed"),
+        _ => ("İptal Edildi", "st-cancelled")
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Planlı Kesintiler</h1>
+        <p class="text-muted small mb-0">
+            @total planlı kesinti@(hasFilter ? " · geçerli filtreyle eşleşen" : " · müşteriler bunları portallarında görür")
+        </p>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createOutageModal">
+        <i class="bi bi-calendar-plus me-1"></i>Kesinti Planla
+    </button>
+</div>
+
+@if (TempData["OutageSuccess"] is string ok)
+{
+    <div class="alert alert-success small">@ok</div>
+}
+@if (TempData["OutageError"] is string err)
+{
+    <div class="alert alert-danger small">@err</div>
+}
+
+<div class="card">
+    <div class="card-body border-bottom">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-12 col-md-6">
+                <label class="text-uppercase-label">Ara</label>
+                <input name="q" value="@q" class="form-control form-control-sm" placeholder="Referans, bölge veya açıklama...">
+            </div>
+            <div class="col-6 col-md-4">
+                <label class="text-uppercase-label">Durum</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Tüm durumlar</option>
+                    @foreach (var s in Enum.GetValues<OutageStatus>())
+                    {
+                        <option value="@s" selected="@(s == selectedStatus)">@s.Label()</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-funnel me-1"></i>Filtrele</button>
+                @if (hasFilter)
+                {
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Temizle</a>
+                }
+            </div>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Referans</th><th>Bölge</th><th>Zaman Aralığı</th>
+                    <th>Ekipler</th><th class="text-center">Durum</th><th class="text-end">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted small py-4">
+                        @(hasFilter ? "Bu filtrelerle eşleşen kesinti yok." : "Henüz planlanmış kesinti yok.")
+                    </td></tr>
+                }
+                @foreach (var row in Model)
+                {
+                    var o = row.Outage;
+                    var badge = BucketBadge(row.Bucket);
+                    <tr>
+                        <td class="cell-id">@o.Id</td>
+                        <td class="small">
+                            <div class="fw-medium">@o.Area</div>
+                        </td>
+                        <td class="small text-nowrap">
+                            <div class="fw-medium">@o.StartsOn.ToString("dd.MM.yyyy")</div>
+                            <div class="text-muted" style="font-size:.72rem">@o.StartsOn.ToString("HH:mm") – @o.EndsOn.ToString("HH:mm")</div>
+                        </td>
+                        <td class="small">
+                            @if (row.ActiveAssignments.Count == 0)
+                            {
+                                <span class="text-muted fst-italic">Atanmamış</span>
+                            }
+                            else
+                            {
+                                foreach (var a in row.ActiveAssignments)
+                                {
+                                    <div class="d-flex align-items-center gap-1">
+                                        <span class="badge-dot" style="background:var(--sf-blue);width:.4rem;height:.4rem;border-radius:50%"></span>
+                                        <span>@a.Team</span>
+                                    </div>
+                                }
+                            }
+                            @if (row.PastAssignments.Count > 0)
+                            {
+                                <div class="text-muted" style="font-size:.7rem">+@row.PastAssignments.Count tamamlandı</div>
+                            }
+                        </td>
+                        <td class="text-center text-nowrap">
+                            <span class="badge-status @o.Status.Css()">@o.Status.Label()</span>
+                            <div class="mt-1"><span class="badge-status @badge.Css" style="opacity:.7">@badge.Text</span></div>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary border-0" title="Ekip ata"
+                                    data-bs-toggle="modal" data-bs-target="#assignOutage-@o.Id"><i class="bi bi-people"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary border-0" title="Düzenle"
+                                    data-bs-toggle="modal" data-bs-target="#editOutage-@o.Id"><i class="bi bi-pencil"></i></button>
+                            @if (o.Status != OutageStatus.Cancelled)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-secondary border-0 text-warning" title="Kesintiyi iptal et"
+                                        data-bs-toggle="modal" data-bs-target="#cancelOutage-@o.Id"><i class="bi bi-x-circle"></i></button>
+                            }
+                            <button type="button" class="btn btn-sm btn-outline-secondary border-0 text-danger" title="Kalıcı olarak sil"
+                                    data-bs-toggle="modal" data-bs-target="#deleteOutage-@o.Id"><i class="bi bi-trash"></i></button>
+                        </td>
+                    </tr>
+                    @if (!string.IsNullOrWhiteSpace(o.InternalNote) || o.Status == OutageStatus.Cancelled)
+                    {
+                        <tr class="table-light">
+                            <td colspan="6" class="small text-secondary py-2">
+                                @if (o.Status == OutageStatus.Cancelled)
+                                {
+                                    <div><i class="bi bi-x-circle me-1 text-danger"></i><strong>İptal edildi</strong> @o.CancelledOn?.ToString("dd.MM.yyyy HH:mm") — @o.CancellationReason</div>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(o.InternalNote))
+                                {
+                                    <div><i class="bi bi-eye-slash me-1"></i><strong>Dahili not</strong> (müşterilere gösterilmez): @o.InternalNote</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+    <partial name="_Pagination" model="@(new PaginationVm((int)ViewData["Page"]!, (int)ViewData["TotalPages"]!, "Index", "Outages"))" />
+</div>
+
+@* ---------- Create ---------- *@
+<div class="modal fade" id="createOutageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form asp-action="Create" method="post" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div class="modal-header">
+                <h5 class="modal-title fs-6 fw-semibold">Planlı kesinti planla</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-12"><label class="text-uppercase-label">Bölge</label>
+                        <input name="area" class="form-control form-control-sm" placeholder="örn. Şehitkamil / Binevler Mah. / Atatürk Cad." required>
+                        <div class="form-text">Etkilenen ilçe/mahalle/cadde — müşteriye bu metin gösterilir.</div>
+                    </div>
+                    <div class="col-sm-6"><label class="text-uppercase-label">Başlangıç</label>
+                        <input name="startsOn" type="datetime-local" class="form-control form-control-sm"
+                               value="@DateTime.Now.ToString("yyyy-MM-ddT09:00")" required></div>
+                    <div class="col-sm-6"><label class="text-uppercase-label">Bitiş</label>
+                        <input name="endsOn" type="datetime-local" class="form-control form-control-sm"
+                               value="@DateTime.Now.ToString("yyyy-MM-ddT13:00")" required></div>
+                    <div class="col-12"><label class="text-uppercase-label">Açıklama (müşterilere gösterilir)</label>
+                        <textarea name="publicDescription" rows="2" class="form-control form-control-sm"
+                                  placeholder="Orta gerilim hattında planlı bakım" required></textarea></div>
+                    <div class="col-12"><label class="text-uppercase-label">Dahili not (yalnızca Operasyon)</label>
+                        <textarea name="internalNote" rows="2" class="form-control form-control-sm"
+                                  placeholder="İsteğe bağlı — müşterilere asla gösterilmez"></textarea></div>
+                </div>
+                <p class="text-muted small mb-0 mt-3"><i class="bi bi-info-circle me-1"></i>Kesinti oluşturmak müşterileri bilgilendirir.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                <button type="submit" class="btn btn-primary btn-sm">Kesinti Planla</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@* ---------- Per-row modals ---------- *@
+@foreach (var row in Model)
+{
+    var o = row.Outage;
+
+    @* Assign / manage teams *@
+    <div class="modal fade" id="assignOutage-@o.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-semibold">Saha ekipleri — @o.Id</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="text-uppercase-label mb-1">Şu an atanmış</div>
+                    @if (row.ActiveAssignments.Count == 0)
+                    {
+                        <p class="text-muted small">Bu kesintiye henüz bir ekip atanmadı.</p>
+                    }
+                    else
+                    {
+                        <ul class="list-unstyled mb-3">
+                            @foreach (var a in row.ActiveAssignments)
+                            {
+                                <li class="d-flex align-items-center justify-content-between gap-2 border-bottom py-2">
+                                    <div class="small">
+                                        <div class="fw-semibold">@a.Team</div>
+                                        <div class="text-muted" style="font-size:.72rem">@a.AssignedOn.ToString("dd.MM.yyyy HH:mm") tarihinden beri</div>
+                                    </div>
+                                    <form asp-action="EndAssignment" method="post" class="m-0">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="assignmentId" value="@a.Id" />
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm">Kaldır</button>
+                                    </form>
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    @if (row.PastAssignments.Count > 0)
+                    {
+                        <div class="text-uppercase-label mb-1">Geçmiş</div>
+                        <ul class="list-unstyled small text-muted mb-3">
+                            @foreach (var a in row.PastAssignments)
+                            {
+                                <li class="py-1">
+                                    @a.Team · @a.AssignedOn.ToString("dd.MM.yyyy") → @a.EndedOn?.ToString("dd.MM.yyyy HH:mm")
+                                    @if (!string.IsNullOrWhiteSpace(a.EndNote))
+                                    {
+                                        <span class="fst-italic"> — @a.EndNote</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+
+                    @if (o.Status is not (OutageStatus.Cancelled or OutageStatus.Completed))
+                    {
+                        <form asp-action="AssignTeam" asp-route-id="@o.Id" method="post" class="d-flex gap-2">
+                            @Html.AntiForgeryToken()
+                            <select name="teamId" class="form-select form-select-sm" required>
+                                <option value="">Eklenecek ekibi seçin</option>
+                                @foreach (var t in teams)
+                                {
+                                    <option value="@t.Id">@t.Name</option>
+                                }
+                            </select>
+                            <button type="submit" class="btn btn-primary btn-sm text-nowrap">Ata</button>
+                        </form>
+                        <div class="form-text">Aynı kesintide birden fazla ekip çalışabilir.</div>
+                    }
+                    else
+                    {
+                        <p class="text-muted small mb-0"><i class="bi bi-lock me-1"></i>Bu kesinti kapalı — atamalar otomatik olarak sonlandırıldı.</p>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Kapat</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* Edit *@
+    <div class="modal fade" id="editOutage-@o.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form asp-action="Edit" asp-route-id="@o.Id" method="post" class="modal-content">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-semibold">Kesintiyi düzenle @o.Id</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    @if (o.Status == OutageStatus.Cancelled)
+                    {
+                        <p class="text-muted small mb-0">Bu kesinti iptal edildi ve artık düzenlenemez.</p>
+                    }
+                    else
+                    {
+                        <div class="row g-3">
+                            <div class="col-12"><label class="text-uppercase-label">Bölge</label>
+                                <input name="area" class="form-control form-control-sm" value="@o.Area" required></div>
+                            <div class="col-sm-6"><label class="text-uppercase-label">Başlangıç</label>
+                                <input name="startsOn" type="datetime-local" class="form-control form-control-sm"
+                                       value="@o.StartsOn.ToString("yyyy-MM-ddTHH:mm")" required></div>
+                            <div class="col-sm-6"><label class="text-uppercase-label">Bitiş</label>
+                                <input name="endsOn" type="datetime-local" class="form-control form-control-sm"
+                                       value="@o.EndsOn.ToString("yyyy-MM-ddTHH:mm")" required></div>
+                            <div class="col-12"><label class="text-uppercase-label">Açıklama (müşterilere gösterilir)</label>
+                                <textarea name="publicDescription" rows="2" class="form-control form-control-sm" required>@o.PublicDescription</textarea></div>
+                            <div class="col-12"><label class="text-uppercase-label">Dahili not (yalnızca Operasyon)</label>
+                                <textarea name="internalNote" rows="2" class="form-control form-control-sm">@o.InternalNote</textarea></div>
+                            <div class="col-12"><label class="text-uppercase-label">Durum</label>
+                                <select name="status" class="form-select form-select-sm">
+                                    @foreach (var s in Enum.GetValues<OutageStatus>().Where(s => s != OutageStatus.Cancelled))
+                                    {
+                                        <option value="@s" selected="@(s == o.Status)">@s.Label()</option>
+                                    }
+                                </select>
+                                <div class="form-text">İptal etmek için İptal işlemini kullanın — bir sebep kaydeder.</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                    @if (o.Status != OutageStatus.Cancelled)
+                    {
+                        <button type="submit" class="btn btn-primary btn-sm">Değişiklikleri Kaydet</button>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @* Cancel (keeps the record) *@
+    @if (o.Status != OutageStatus.Cancelled)
+    {
+        <div class="modal fade" id="cancelOutage-@o.Id" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form asp-action="Cancel" asp-route-id="@o.Id" method="post" class="modal-content">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <h5 class="modal-title fs-6 fw-semibold">Kesintiyi iptal et @o.Id</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-muted small">
+                            Kesinti kayıtta kalır ve müşteriler bunu <strong>İptal Edildi</strong> olarak görür.
+                            Atanmış saha ekipleri serbest bırakılır.
+                        </p>
+                        <label class="text-uppercase-label">Sebep</label>
+                        <textarea name="reason" rows="2" class="form-control form-control-sm"
+                                  placeholder="örn. Malzeme teslimatı gecikti" required></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                        <button type="submit" class="btn btn-warning btn-sm">Kesintiyi İptal Et</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+
+    @* Hard delete — mistake correction only *@
+    <div class="modal fade" id="deleteOutage-@o.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form asp-action="Delete" asp-route-id="@o.Id" method="post" class="modal-content">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-semibold">Kesintiyi kalıcı olarak sil</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body small text-muted">
+                    <strong>@o.Id</strong> (@o.Area) ve atama geçmişi kalıcı olarak silinsin mi?
+                    Bu geri alınamaz. Kesinti duyurulmuş ancak artık gerçekleşmeyecekse,
+                    müşterilerin iptal edildiğini görebilmesi için bunun yerine <strong>İptal</strong>'i kullanın.
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-danger btn-sm">Kalıcı Olarak Sil</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

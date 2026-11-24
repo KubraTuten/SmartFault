@@ -1,0 +1,100 @@
+@using SmartFault.Web.Helpers
+@model ReportFaultVm
+@{
+    ViewData["Title"] = "Arıza Bildir";
+    ViewData["Active"] = "report";
+    ViewData["Breadcrumbs"] = new List<Crumb> { new("Ana Sayfa", Url.Action("Index", "Home")), new("Arıza Bildir") };
+}
+
+@section Head {
+    @* Leaflet konum seçici (Map Phase 4a) — senkron yüklenir ki partial'ın inline
+       script'i çalıştığında window.L hazır olsun. *@
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <script src="~/lib/leaflet/leaflet.js"></script>
+}
+
+<h1 class="h4 fw-bold" style="color:var(--sf-navy-800)">Elektrik Arızası Bildir</h1>
+<p class="text-muted small">Sorunu bize bildirin, bir ekip yönlendirelim.</p>
+
+<div class="row justify-content-center">
+    <div class="col-lg-9 col-xl-8">
+        <div class="card">
+            <div class="card-body p-3 p-sm-4">
+                <form method="post" asp-action="Report" enctype="multipart/form-data">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label class="form-label text-uppercase-label">Arıza Kategorisi <span class="text-danger">*</span></label>
+                        <select class="form-select" asp-for="Category" id="faultCategory" asp-items="@(new SelectList(Model.Categories))">
+                            <option value="">Bir kategori seçin…</option>
+                        </select>
+                        <span asp-validation-for="Category" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-uppercase-label">Açıklama <span class="text-danger">*</span></label>
+                        <textarea class="form-control" rows="3" asp-for="Description" placeholder="örn. Fırtınadan sonra bir elektrik direği kaldırıma doğru eğilmiş…"></textarea>
+                        <div class="form-text">Gördüklerinizi anlatın — kıvılcım, sarkan teller, ses, koku.</div>
+                        <div id="otherCategoryHint" class="form-text text-warning" style="display:none">
+                            <i class="bi bi-info-circle me-1"></i>Kategori olarak "@SmartFault.Web.Models.FaultCategory.Other" seçtiniz — arızayı ekibimizin doğru sınıflandırabilmesi için yeterince ayrıntılı (en az bir cümle) açıklayın.
+                        </div>
+                        <span asp-validation-for="Description" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-uppercase-label">Adres <span class="text-danger">*</span></label>
+                        <input class="form-control" asp-for="Address"
+                               placeholder="İl, İlçe, Mahalle, Cadde/Sokak ve Bina No giriniz (Örn: Atatürk Mah. İnönü Cad. No:12 Çankaya/Ankara)">
+                        <span asp-validation-for="Address" class="text-danger small"></span>
+                    </div>
+
+                    <partial name="_LocationPicker" model="@(new LocationPickerVm {
+                        LatFieldName = nameof(Model.Latitude),
+                        LngFieldName = nameof(Model.Longitude),
+                        Latitude = Model.LatitudeValue,
+                        Longitude = Model.LongitudeValue,
+                        Label = "Konumu Haritada İşaretleyin (isteğe bağlı)",
+                        AddressInputId = nameof(Model.Address) })" />
+
+                    <div class="mb-3">
+                        <label class="form-label text-uppercase-label">Fotoğraf Yükle</label>
+                        <input class="form-control" type="file" id="faultPhotos" name="Photos" accept="image/*" multiple>
+                        <div class="form-text">Bir veya daha fazla fotoğraf daha hızlı yanıt vermemize yardımcı olur.</div>
+                        <div class="row g-2 mt-1" id="photoPreview"></div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <label class="form-label text-uppercase-label">İletişim Adı <span class="text-danger">*</span></label>
+                            <input class="form-control" asp-for="ContactName">
+                        </div>
+                        <div class="col-sm-6">
+                            <partial name="_PhoneField" model="@(new PhoneFieldVm {
+                                NumberName = nameof(Model.ContactPhone),
+                                CountryName = nameof(Model.CountryCode),
+                                DialCode = string.IsNullOrEmpty(Model.CountryCode) ? PhoneNumber.DefaultDialCode : Model.CountryCode,
+                                Number = Model.ContactPhone,
+                                Label = "İletişim Telefonu" })" />
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-info text-white mt-4"><i class="bi bi-lightning-charge me-1"></i>Bildirimi Gönder</button>
+                    <p class="text-muted mt-2 mb-0" style="font-size:.72rem">
+                        <i class="bi bi-image me-1"></i>Fotoğraflarınız ekibimiz tarafından arızayı değerlendirmek ve gidermek için kullanılır.
+                        Yangın veya yaralanma içeren acil durumlarda önce acil servisleri arayın.
+                    </p>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script nonce="@Context.GetCspNonce()">
+        // "Diğer" seçilince Description'ın neden önemli olduğunu hatırlatan ipucu.
+        document.getElementById('faultCategory').addEventListener('change', function () {
+            document.getElementById('otherCategoryHint').style.display = this.value === '@SmartFault.Web.Models.FaultCategory.Other' ? '' : 'none';
+        });
+    </script>
+}

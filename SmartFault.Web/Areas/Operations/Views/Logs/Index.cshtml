@@ -1,0 +1,105 @@
+@using SmartFault.Web.Services.Api
+@model List<LogEntrySummaryApiModel>
+@{
+    ViewData["Title"] = "Sistem Kayıtları";
+    ViewData["Active"] = "logs";
+
+    // DÜZELTİLDİ: Modül listesi burada SABİT yazılıydı ve gerçekle uyuşmuyordu
+    // ("Work Orders" boşlukluydu, gerçekte "WorkOrders"; "AI Engine" hiç yoktu;
+    // gerçekten var olan "Users" ise listede yoktu). Artık controller bunu
+    // doğrudan veritabanındaki DISTINCT Module değerlerinden dolduruyor.
+    var modules = ViewBag.Modules as List<string> ?? new List<string>();
+    var selectedModule = ViewData["SelectedModule"] as string;
+    var selectedSuccess = ViewData["SelectedSuccess"] as bool?;
+    var query = ViewData["Query"] as string;
+    var hasFilter = !string.IsNullOrEmpty(selectedModule) || selectedSuccess is not null || !string.IsNullOrEmpty(query);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div><h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Sistem ve Denetim Kayıtları</h1>
+        <p class="text-muted small mb-0">@ViewData["TotalCount"] kayıt@(hasFilter ? " · geçerli filtreyle eşleşen" : " · arızalar, iş emirleri ve kimlik doğrulama genelinde")</p></div>
+    @* DÜZELTİLDİ: Bu düğme bir form'un içinde bile değildi ve arkasında bir action yoktu.
+       Artık ekranda uygulanan filtrelerin AYNISINI taşıyan gerçek bir GET isteği. *@
+    <a class="btn btn-outline-secondary btn-sm" asp-action="ExportCsv"
+       asp-route-module="@selectedModule" asp-route-success="@selectedSuccess" asp-route-q="@query">
+        <i class="bi bi-download me-1"></i>CSV Dışa Aktar
+    </a>
+</div>
+
+@* Faz 9 / Adım 2: liste artık SmartFault.Api üzerinden — API'ye ulaşılamazsa
+   "hiç kayıt yok" ile "veri alınamadı" karıştırılmasın diye bir banner gösterilir
+   (bkz. Faz 5 analizi, "yanlış güven" riski — Customer/Outages'daki AYNI gerekçe). *@
+@if (TempData["LogsError"] is string err)
+{
+    <div class="alert alert-danger small">@err</div>
+}
+
+<div class="card">
+    <div class="card-body border-bottom">
+        @* DÜZELTİLDİ: Burada HİÇ &lt;form&gt; yoktu ve alanların name attribute'u da yoktu,
+           bu yüzden "Filter" düğmesi hiçbir zaman hiçbir şey göndermiyordu. Artık
+           Arıza Kayıtları'ndaki çalışan desenin aynısı: GET form + name + eşleşen
+           controller parametreleri. *@
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="text-uppercase-label">Modül</label>
+                <select name="module" class="form-select form-select-sm">
+                    <option value="">Tüm modüller</option>
+                    @foreach (var m in modules)
+                    {
+                        <option value="@m" selected="@(m == selectedModule)">@m</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="text-uppercase-label">Sonuç</label>
+                <select name="success" class="form-select form-select-sm">
+                    <option value="">Tümü</option>
+                    <option value="true" selected="@(selectedSuccess == true)">Başarılı</option>
+                    <option value="false" selected="@(selectedSuccess == false)">Başarısız</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="text-uppercase-label">Ara</label>
+                <input name="q" value="@query" class="form-control form-control-sm" placeholder="Kullanıcı, işlem veya IP...">
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-funnel me-1"></i>Filtrele</button>
+                @if (hasFilter)
+                {
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Temizle</a>
+                }
+            </div>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-family:var(--sf-mono),monospace">
+            <thead style="font-family:var(--sf-sans)"><tr><th>Zaman</th><th>Kullanıcı</th><th>İşlem</th><th>Modül</th><th>IP Adresi</th><th class="text-center">Sonuç</th></tr></thead>
+            <tbody>
+                @* YENİ: Filtre hiçbir kayıtla eşleşmediğinde tablo sessizce boş kalıyordu.
+                   Kullanıcı "filtre çalışmadı mı, sonuç mu yok" ayrımını yapamazdı. *@
+                @if (Model.Count == 0)
+                {
+                    <tr><td colspan="6" class="text-center text-muted small py-4" style="font-family:var(--sf-sans)">
+                        @(hasFilter ? "Bu filtrelerle eşleşen kayıt yok." : "Henüz kayıt yok.")
+                    </td></tr>
+                }
+                @foreach (var l in Model)
+                {
+                    <tr>
+                        <td class="text-muted small text-nowrap">@l.Timestamp.ToString("dd.MM.yyyy HH:mm:ss")</td>
+                        <td class="small">@(l.UserName ?? "Misafir / bilinmiyor")</td>
+                        <td class="small" style="font-family:var(--sf-sans)">@l.Action</td>
+                        <td><span class="badge-status st-reviewed">@l.Module</span></td>
+                        <td class="text-muted small">@l.IpAddress</td>
+                        <td class="text-center">
+                            @if (l.Success) { <i class="bi bi-check-circle-fill" style="color:var(--sf-green)"></i> }
+                            else { <i class="bi bi-x-circle-fill" style="color:var(--sf-red)"></i> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <partial name="_Pagination" model="@(new PaginationVm((int)ViewData["Page"]!, (int)ViewData["TotalPages"]!, "Index", "Logs"))" />
+</div>

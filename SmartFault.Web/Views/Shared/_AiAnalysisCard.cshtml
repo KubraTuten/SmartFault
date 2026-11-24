@@ -1,0 +1,47 @@
+@model Fault
+@if (Model.Ai is not null)
+{
+    var ai = Model.Ai;
+    <div class="card">
+        <div class="card-header sf-ai-header d-flex align-items-center gap-2">
+            <span class="sf-ai-icon"><i class="bi bi-robot"></i></span>
+            <div class="card-title mb-0">Yapay Zeka Sınıflandırması</div>
+        </div>
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-semibold">@ai.PredictedCategory</span>
+                <span class="fw-bold" style="color:#6d28d9">@ai.Confidence%</span>
+            </div>
+            <div class="sf-confidence mb-3"><span style="width:@(ai.Confidence)%"></span></div>
+
+            <div class="text-uppercase-label mb-1">Önerilen öncelik</div>
+            <partial name="_PriorityBadge" model="ai.SuggestedPriority" />
+
+            @if (ai.Alternatives.Any())
+            {
+                <div class="text-uppercase-label mt-3 mb-1">Değerlendirilen alternatifler</div>
+                <ul class="list-unstyled small mb-0">
+                    @foreach (var alt in ai.Alternatives)
+                    {
+                        <li class="d-flex justify-content-between border-bottom py-1">
+                            <span>@alt.Label</span>
+                            <span class="text-muted">@alt.Percent%</span>
+                        </li>
+                    }
+                </ul>
+            }
+
+            @if (ai.Accepted)
+            {
+                <div class="text-success small mt-3"><i class="bi bi-check2-circle me-1"></i>Sınıflandırma onaylandı</div>
+            }
+            else
+            {
+                <form asp-area="Operations" asp-controller="Faults" asp-action="AcceptAi" asp-route-id="@Model.Id" method="post" class="mt-3">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2 me-1"></i>Sınıflandırmayı Onayla</button>
+                </form>
+            }
+        </div>
+    </div>
+}

@@ -1,0 +1,26 @@
+@{
+    ViewData["Title"] = "Bildiriminiz Alındı";
+    ViewData["Active"] = "report";
+    var faultId = ViewData["FaultId"] as string;
+    var steps = new[] { "Bildirildi", "İnceleniyor", "Ekibe Atandı", "Ekip Yolda", "Devam Ediyor", "Giderildi" };
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body text-center p-4">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+                      style="width:3.5rem;height:3.5rem;background:#dcfce7;color:#15803d"><i class="bi bi-check-lg fs-3"></i></span>
+                <h2 class="h5 fw-bold" style="color:var(--sf-navy-800)">Arıza kaydınız alındı</h2>
+                <p class="text-muted small">
+                    <span class="cell-id">@faultId</span> numaralı kaydınız alındı. Ekibimiz kaydı
+                    inceleyip giderirken bildirim alacaksınız.
+                </p>
+                <div class="border rounded p-3 bg-light text-start mt-3">
+                    <partial name="_Timeline" model="@(new TimelineVm(steps, 0, "Az önce alındı"))" />
+                </div>
+                <a class="btn btn-primary w-100 mt-4" asp-action="Index">Arızalarımı Takip Et</a>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,36 @@
+@using SmartFault.Web.Services.Api
+@model List<FaultApiModel>
+@{
+    ViewData["Title"] = "Saha Haritası";
+    ViewData["Active"] = "map";
+    ViewData["MapDetailsBase"] = "/Field/Tasks/Details/";
+}
+
+@section Head {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <script src="~/lib/leaflet/leaflet.js"></script>
+}
+
+<div class="mb-3"><h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Görev Haritası</h1>
+    <p class="text-muted small mb-0">@(ViewData["TeamName"] as string ?? "Atanmamış") ekibine atanan arızalar</p></div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        @{ ViewData["MapHeight"] = "360px"; }
+        <partial name="_MapCard" model="Model.Select(f => f.ToDisplayFault()).ToList()" />
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header"><div class="card-title">Atanan Konumlar</div></div>
+    <div class="list-group list-group-flush">
+        @foreach (var f in Model)
+        {
+            <a class="list-group-item list-group-item-action d-flex align-items-center gap-3" asp-controller="Tasks" asp-action="Details" asp-route-id="@f.Id">
+                <i class="bi bi-geo-alt-fill" style="color:var(--sf-blue)"></i>
+                <div class="flex-grow-1 min-w-0"><div class="fw-semibold small text-truncate">@f.Address</div><div class="text-muted" style="font-size:.72rem">@f.CategoryName · @f.Id</div></div>
+                <partial name="_PriorityBadge" model="f.Priority" />
+            </a>
+        }
+    </div>
+</div>

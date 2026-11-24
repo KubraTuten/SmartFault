@@ -1,0 +1,201 @@
+@using System.Globalization
+@model SmartFault.Web.Models.ViewModels.Shared.LocationPickerVm
+@{
+    var inv = CultureInfo.InvariantCulture;
+    var pid = "sfpick-" + Guid.NewGuid().ToString("N")[..8];
+    var hasVal = Model.Latitude.HasValue && Model.Longitude.HasValue;
+    var latStr = Model.Latitude?.ToString(inv) ?? "";
+    var lngStr = Model.Longitude?.ToString(inv) ?? "";
+}
+<div class="mb-3">
+    <label class="form-label text-uppercase-label">@Model.Label</label>
+    <div class="sf-map" style="height:12rem" id="@pid"></div>
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="@(pid)-geo">
+            <i class="bi bi-crosshair me-1"></i>Konumumu kullan
+        </button>
+        <button type="button" class="btn btn-link btn-sm text-decoration-none p-0" id="@(pid)-clear">Temizle</button>
+        <span class="form-text mb-0" id="@(pid)-status">@(hasVal ? "Konum seçildi." : "Konum seçilmedi.")</span>
+    </div>
+    <div class="form-text">@Model.HelpText</div>
+    <input type="hidden" name="@Model.LatFieldName" id="@(pid)-lat" value="@latStr" />
+    <input type="hidden" name="@Model.LngFieldName" id="@(pid)-lng" value="@lngStr" />
+</div>
+<script nonce="@Context.GetCspNonce()">
+(function () {
+    var addressInputId = @Json.Serialize(Model.AddressInputId);
+
+    function init() {
+        var el = document.getElementById('@pid');
+        if (!el || !window.L) return;
+
+        var latIn = document.getElementById('@(pid)-lat');
+        var lngIn = document.getElementById('@(pid)-lng');
+        var status = document.getElementById('@(pid)-status');
+        var addrIn = addressInputId ? document.getElementById(addressInputId) : null;
+        var hasVal = @(hasVal ? "true" : "false");
+        var startLat = hasVal ? parseFloat(latIn.value) : @Model.DefaultLat.ToString(inv);
+        var startLng = hasVal ? parseFloat(lngIn.value) : @Model.DefaultLng.ToString(inv);
+        var startZoom = hasVal ? 16 : @Model.DefaultZoom;
+
+        var map = L.map(el, { scrollWheelZoom: false }).setView([startLat, startLng], startZoom);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        var marker = null;
+
+        function setVal(lat, lng) {
+            lat = Math.round(lat * 1e6) / 1e6;
+            lng = Math.round(lng * 1e6) / 1e6;
+            latIn.value = lat;
+            lngIn.value = lng;
+            status.textContent = 'Konum seçildi: ' + lat.toFixed(5) + ', ' + lng.toFixed(5);
+        }
+
+        function place(lat, lng, zoom) {
+            if (!marker) {
+                marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+                marker.on('dragend', function () {
+                    var p = marker.getLatLng();
+                    setVal(p.lat, p.lng);
+                    reverseFill(p.lat, p.lng);
+                });
+            } else {
+                marker.setLatLng([lat, lng]);
+            }
+            if (zoom) { map.setView([lat, lng], zoom); } else { map.panTo([lat, lng]); }
+            setVal(lat, lng);
+        }
+
+        function clearVal() {
+            if (marker) { map.removeLayer(marker); marker = null; }
+            latIn.value = '';
+            lngIn.value = '';
+            status.textContent = 'Konum seçilmedi.';
+        }
+
+        // İşaretlenen konumu adres metnine çevirip kutuyu günceller (Map Phase 4b).
+        // İğneyle işaretlenen yer artık adresin kaynağı: elle yazılmış yanlış adres
+        // bu noktada düzeltilir. Sağlayıcı kapalı/başarısızsa kutu olduğu gibi kalır.
+        var revCtl = null;
+        function reverseFill(lat, lng) {
+            if (!addrIn) return;
+            if (revCtl) { try { revCtl.abort(); } catch (e) { } }
+            revCtl = ('AbortController' in window) ? new AbortController() : null;
+            var prev = status.textContent;
+            status.textContent = 'Adres aranıyor…';
+            fetch('/geo/reverse?lat=' + encodeURIComponent(lat) + '&lng=' + encodeURIComponent(lng),
+                  { signal: revCtl ? revCtl.signal : undefined })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) {
+                    if (d && d.label) {
+                        addrIn.value = d.label;
+                        status.textContent = 'Adres harita konumundan alındı.';
+                        // Doğrulama hatası varsa (ör. "adres çok kısa") temizlensin.
+                        if (window.jQuery) { try { window.jQuery(addrIn).valid(); } catch (e) { } }
+                    } else {
+                        status.textContent = prev;
+                    }
+                })
+                .catch(function () { status.textContent = prev; });
+        }
+
+        if (hasVal) { place(startLat, startLng); }
+
+        map.on('click', function (e) {
+            place(e.latlng.lat, e.latlng.lng);
+            reverseFill(e.latlng.lat, e.latlng.lng);
+        });
+
+        document.getElementById('@(pid)-geo').addEventListener('click', function () {
+            if (!navigator.geolocation) { status.textContent = 'Bu tarayıcı konum servisini desteklemiyor.'; return; }
+            status.textContent = 'Konum belirleniyor…';
+            navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                    place(pos.coords.latitude, pos.coords.longitude, 16);
+                    reverseFill(pos.coords.latitude, pos.coords.longitude);
+                },
+                function () { status.textContent = 'Konumunuz alınamadı — bunun yerine haritaya tıklayın.'; },
+                { enableHighAccuracy: true, timeout: 8000 }
+            );
+        });
+        document.getElementById('@(pid)-clear').addEventListener('click', clearVal);
+
+        // Container gizli/dar açıldıysa (modal, kart) boyutu düzelt.
+        setTimeout(function () { map.invalidateSize(); }, 200);
+
+        // Bir Bootstrap modalinin içindeyse harita ilk açılışta 0 boyutla oluşur;
+        // modal görünür olunca yeniden ölçülür. Modal dışındaysa closest() null döner
+        // ve bu blok hiçbir şey yapmaz.
+        var modalEl = el.closest('.modal');
+        if (modalEl) {
+            modalEl.addEventListener('shown.bs.modal', function () {
+                setTimeout(function () {
+                    map.invalidateSize();
+                    if (marker) { map.setView(marker.getLatLng(), 16); }
+                    else { map.setView([startLat, startLng], startZoom); }
+                }, 150);
+            });
+        }
+
+        // ---- Adres autocomplete (Map Phase 4b) ----
+        // Sunucuda kapalıysa /geo/suggest boş dizi döner ve aşağısı hiçbir şey göstermez.
+        if (addrIn) {
+            var box = document.createElement('div');
+            box.className = 'sf-suggest';
+            box.style.display = 'none';
+            var host = addrIn.parentNode;
+            if (window.getComputedStyle(host).position === 'static') { host.style.position = 'relative'; }
+            host.appendChild(box);
+
+            var timer = null, lastQ = '', ctl = null;
+
+            function hideBox() { box.style.display = 'none'; box.innerHTML = ''; }
+
+            function renderItems(items) {
+                box.innerHTML = '';
+                if (!items || !items.length) { hideBox(); return; }
+                items.forEach(function (it) {
+                    var row = document.createElement('button');
+                    row.type = 'button';
+                    row.className = 'sf-suggest-item';
+                    row.textContent = it.label;
+                    row.addEventListener('mousedown', function (ev) {
+                        ev.preventDefault();          // blur'dan önce seçilsin
+                        addrIn.value = it.label;
+                        place(it.lat, it.lng, 16);    // öneri zaten adresli — ters geocode yok
+                        if (window.jQuery) { try { window.jQuery(addrIn).valid(); } catch (e) { } }
+                        hideBox();
+                    });
+                    box.appendChild(row);
+                });
+                box.style.display = '';
+            }
+
+            function runQuery(q) {
+                if (ctl) { try { ctl.abort(); } catch (e) { } }
+                ctl = ('AbortController' in window) ? new AbortController() : null;
+                fetch('/geo/suggest?q=' + encodeURIComponent(q), { signal: ctl ? ctl.signal : undefined })
+                    .then(function (r) { return r.ok ? r.json() : []; })
+                    .then(function (items) { if (addrIn.value.trim() === q) { renderItems(items); } })
+                    .catch(function () { /* iptal / ağ hatası — sessiz */ });
+            }
+
+            addrIn.setAttribute('autocomplete', 'off');
+            addrIn.addEventListener('input', function () {
+                var q = addrIn.value.trim();
+                if (timer) { clearTimeout(timer); }
+                if (q.length < 4) { hideBox(); lastQ = ''; return; }
+                if (q === lastQ) { return; }
+                lastQ = q;
+                timer = setTimeout(function () { runQuery(q); }, 350);
+            });
+            addrIn.addEventListener('blur', function () { setTimeout(hideBox, 150); });
+            addrIn.addEventListener('keydown', function (e) { if (e.key === 'Escape') { hideBox(); } });
+        }
+    }
+    if (window.L) { init(); } else { window.addEventListener('load', init); }
+})();
+</script>

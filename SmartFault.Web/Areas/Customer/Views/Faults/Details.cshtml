@@ -1,0 +1,90 @@
+@model FaultApiModel
+@{
+    ViewData["Title"] = "Arıza Detayı";
+    ViewData["Active"] = "myfaults";
+    ViewData["Breadcrumbs"] = new List<Crumb> { new("Arızalarım", Url.Action("Index")), new(Model.Id) };
+    string[] Steps = { "Bildirildi", "İnceleniyor", "Ekibe Atandı", "Ekip Yolda", "Devam Ediyor", "Giderildi" };
+    var hasLocation = Model.Latitude is not null && Model.Longitude is not null;
+
+    // Bekleme bilgisi iş emrinden türetiliyor; Fault.Status değişmiyor.
+    var holdReason = ViewData["HoldReason"] as WorkOrderHoldReason?;
+    var holdSince = ViewData["HoldSince"] as DateTime?;
+}
+
+@section Head {
+    @* Leaflet — arıza konumu haritada gösteriliyor (Map Phase 4). *@
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <script src="~/lib/leaflet/leaflet.js"></script>
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Arıza @Model.Id</h1>
+        <p class="text-muted small mb-0">@Model.CategoryName · @Model.ReportedOn.ToString("dd.MM.yyyy HH:mm") tarihinde bildirildi</p>
+    </div>
+    <partial name="_StatusBadge" model="Model.Status" />
+</div>
+
+@* Saha ekibi işi beklemeye aldıysa müşteri bunu ve sebebini görür.
+   İç not gösterilmez. Ortalama bekleme süresi mevcut şemadan hesaplanamadığı
+   için gösterilmiyor — yalnızca bu kaydın gerçek bekleme süresi yazılıyor. *@
+@if (holdReason is WorkOrderHoldReason reason)
+{
+    <div class="alert alert-warning small d-flex align-items-start gap-2">
+        <i class="bi bi-pause-circle fs-5"></i>
+        <div>
+            <strong>İş şu anda bekliyor — @reason.Label().</strong>
+            @if (holdSince is DateTime since)
+            {
+                var waited = DateTime.Now - since;
+                <div class="mt-1">
+                    @since.ToString("d MMMM yyyy") tarihinden beri bekliyor
+                    (@(waited.TotalDays >= 1 ? $"{(int)waited.TotalDays} gün"
+                                             : $"{Math.Max((int)waited.TotalHours, 0)} saat")).
+                </div>
+            }
+            <div class="mt-1 text-muted">Kaydınız hâlâ açık ve ekip en kısa sürede devam edecek.</div>
+        </div>
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card">
+            @{ var photo = Model.Photos.FirstOrDefault(); }
+            @if (photo != null)
+            {
+                <img src="@Url.Action("Get", "FaultPhotos", new { area = "", id = photo.Id })" class="card-img-top" style="height:16rem;object-fit:cover" alt="@Model.CategoryName">
+            }
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6 col-sm-4"><div class="text-uppercase-label">Referans</div><div class="cell-id">@Model.Id</div></div>
+                    <div class="col-6 col-sm-4"><div class="text-uppercase-label">Kategori</div><div class="small">@Model.CategoryName</div></div>
+                    <div class="col-6 col-sm-4"><div class="text-uppercase-label">Durum</div><partial name="_StatusBadge" model="Model.Status" /></div>
+                    <div class="col-12"><div class="text-uppercase-label">Adres</div><div class="small">@Model.Address</div></div>
+                    <div class="col-12"><div class="text-uppercase-label">Açıklamanız</div><div class="small text-secondary">@Model.Description</div></div>
+                </div>
+            </div>
+        </div>
+
+        @if (hasLocation)
+        {
+            <div class="card mt-3">
+                <div class="card-header"><div class="card-title">Konum</div></div>
+                <div class="card-body">
+                    @{ ViewData["MapHeight"] = "220px"; }
+                    <partial name="_MapCard" model="@(new List<Fault> { Model.ToDisplayFault() })" />
+                </div>
+            </div>
+        }
+        @* NOTE: The AI analysis card is intentionally NOT shown to customers. *@
+    </div>
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header"><div class="card-title">Takip Zaman Çizelgesi</div><div class="card-subtitle">Kaydınızın canlı durumu</div></div>
+            <div class="card-body">
+                <partial name="_Timeline" model="@(new TimelineVm(Steps, (int)Model.Status, "Yakın zamanda güncellendi"))" />
+            </div>
+        </div>
+    </div>
+</div>

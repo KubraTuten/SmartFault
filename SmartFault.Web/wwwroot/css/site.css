@@ -1,0 +1,244 @@
+/* ==========================================================================
+   SmartFault — enterprise design system (Bootstrap 5 compatible)
+   Ported from the SmartFault visual identity. Load AFTER bootstrap.min.css.
+   ========================================================================== */
+
+:root {
+  /* Brand palette */
+  --sf-navy-900: #0a1a2f;
+  --sf-navy-800: #0f2440;
+  --sf-navy-700: #163356;
+  --sf-navy-600: #1e4a7a;
+  --sf-blue:     #2b6cb0;
+  --sf-blue-400: #4a8fd6;
+
+  --sf-ink:      #16233a;
+  --sf-line:     #e3e8ef;
+  --sf-bg:       #f4f6fa;
+
+  /* Semantic */
+  --sf-low:  #16a34a;
+  --sf-med:  #ca8a04;
+  --sf-high: #ea580c;
+  --sf-crit: #c81e1e;
+  --sf-done: #15803d;
+
+  /* Bootstrap variable overrides */
+  --bs-primary: #163356;
+  --bs-primary-rgb: 22, 51, 86;
+  --bs-body-color: var(--sf-ink);
+  --bs-body-bg: var(--sf-bg);
+  --bs-body-font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bs-border-color: var(--sf-line);
+  --bs-border-radius: .5rem;
+
+  --sf-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sf-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --sf-sidebar-width: 256px;
+  --sf-topbar-height: 64px;
+}
+
+body {
+  font-family: var(--bs-body-font-family);
+  background: var(--sf-bg);
+  color: var(--sf-ink);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum" 1;
+}
+
+.font-mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+/* --------------------------------------------------------------- Buttons */
+.btn-primary   { --bs-btn-bg: var(--sf-navy-700); --bs-btn-border-color: var(--sf-navy-700);
+                 --bs-btn-hover-bg: var(--sf-navy-800); --bs-btn-hover-border-color: var(--sf-navy-800);
+                 --bs-btn-active-bg: var(--sf-navy-900); }
+.btn-info      { --bs-btn-bg: var(--sf-blue); --bs-btn-border-color: var(--sf-blue); --bs-btn-color:#fff;
+                 --bs-btn-hover-bg: var(--sf-navy-600); --bs-btn-hover-border-color: var(--sf-navy-600); --bs-btn-hover-color:#fff; }
+.btn-outline-secondary { --bs-btn-color: var(--sf-navy-700); --bs-btn-border-color:#cdd6e4;
+                 --bs-btn-hover-bg:#f1f4f9; --bs-btn-hover-border-color:#cdd6e4; --bs-btn-hover-color: var(--sf-navy-800); }
+
+/* ---------------------------------------------------------------- Cards */
+.card { border-color: var(--sf-line); box-shadow: 0 1px 2px rgba(16,35,58,.04); }
+.card-header { background:#fff; border-bottom:1px solid #eef1f6; padding:.75rem 1rem; }
+.card-header .card-title { font-size:.9rem; font-weight:600; margin:0; color:var(--sf-ink); }
+.card-header .card-subtitle { font-size:.75rem; color:#64748b; margin-top:.1rem; }
+
+.stat-card .stat-value { font-family:"JetBrains Mono",monospace; font-size:1.6rem; font-weight:700; color:var(--sf-navy-800); line-height:1; }
+.stat-card .stat-label { font-size:.75rem; color:#64748b; font-weight:500; }
+.stat-card .stat-icon  { width:2.25rem; height:2.25rem; display:flex; align-items:center; justify-content:center; border-radius:.5rem; }
+
+/* --------------------------------------------------------------- Badges */
+.badge-status, .badge-priority {
+  display:inline-flex; align-items:center; gap:.35rem;
+  font-size:.72rem; font-weight:600; padding:.2rem .5rem; border-radius:.35rem;
+  border:1px solid transparent;
+}
+.badge-dot { width:.45rem; height:.45rem; border-radius:50%; }
+
+.prio-low  { background:#f0fdf4; color:#15803d; border-color:rgba(22,163,74,.2); }
+.prio-med  { background:#fefce8; color:#a16207; border-color:rgba(202,138,4,.3); }
+.prio-high { background:#fff7ed; color:#c2410c; border-color:rgba(234,88,12,.3); }
+.prio-crit { background:#fef2f2; color:#b91c1c; border-color:rgba(200,30,30,.3); }
+.prio-low  .badge-dot{background:var(--sf-low);}
+.prio-med  .badge-dot{background:var(--sf-med);}
+.prio-high .badge-dot{background:var(--sf-high);}
+.prio-crit .badge-dot{background:var(--sf-crit); animation:sf-pulse 1.8s ease-in-out infinite;}
+
+.st-reported   { background:#f1f5f9; color:#334155; border-color:rgba(100,116,139,.2); }
+.st-reviewed   { background:#f0f9ff; color:#0369a1; border-color:rgba(2,132,199,.2); }
+.st-assigned   { background:#eef2ff; color:#4338ca; border-color:rgba(79,70,229,.2); }
+.st-accepted   { background:#ecfeff; color:#0e7490; border-color:rgba(14,116,144,.2); }
+.st-ontheway   { background:#f5f3ff; color:#6d28d9; border-color:rgba(124,58,237,.2); }
+.st-inprogress { background:#eff6ff; color:#1d4ed8; border-color:rgba(37,99,235,.2); }
+.st-completed,.st-resolved { background:#f0fdf4; color:#15803d; border-color:rgba(21,128,61,.2); }
+.st-cancelled  { background:#fef2f2; color:#b91c1c; border-color:rgba(200,30,30,.2); }
+/* Beklemede: amber — iş duruyor ama hâlâ açık, iptalden ayırt edilmeli. */
+.st-onhold     { background:#fffbeb; color:#b45309; border-color:rgba(180,83,9,.25); }
+/* Reddedildi: iptalden farklı bir kırmızı tonu — sebepleri farklı. */
+.st-rejected   { background:#fdf2f8; color:#9d174d; border-color:rgba(157,23,77,.2); }
+.emp-available { background:#f0fdf4; color:#15803d; border-color:rgba(21,128,61,.2); }
+.emp-ontask    { background:#eff6ff; color:#1d4ed8; border-color:rgba(37,99,235,.2); }
+.emp-offline   { background:#f1f5f9; color:#64748b; border-color:rgba(100,116,139,.2); }
+
+/* ------------------------------------------------------------- App shell */
+.sf-sidebar {
+  position:fixed; inset:0 auto 0 0; width:var(--sf-sidebar-width);
+  background:var(--sf-navy-800); color:#cbd5e1; z-index:1045;
+  display:flex; flex-direction:column; overflow-y:auto;
+  transition:transform .25s ease;
+}
+.sf-sidebar .sf-brand { height:var(--sf-topbar-height); display:flex; align-items:center; gap:.65rem;
+  padding:0 1rem; border-bottom:1px solid rgba(255,255,255,.1); }
+.sf-brand-mark { width:2.25rem; height:2.25rem; border-radius:.5rem; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(135deg,var(--sf-blue),var(--sf-navy-800)); color:#fff; }
+.sf-nav-group-label { font-size:.65rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#64748b; padding:0 .75rem; margin:.75rem 0 .35rem; }
+.sf-nav-link { display:flex; align-items:center; gap:.7rem; padding:.55rem .75rem; margin:0 .5rem; border-radius:.4rem;
+  font-size:.875rem; font-weight:500; color:#cbd5e1; text-decoration:none; }
+.sf-nav-link:hover { background:rgba(255,255,255,.06); color:#fff; }
+.sf-nav-link.active { background:var(--sf-blue); color:#fff; }
+.sf-nav-link i { width:1.15rem; text-align:center; }
+
+.sf-topbar { height:var(--sf-topbar-height); background:rgba(255,255,255,.92); backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--sf-line); position:sticky; top:0; z-index:1030; display:flex; align-items:center; gap:.75rem; padding:0 1rem; }
+
+.sf-main { margin-left:var(--sf-sidebar-width); min-height:100vh; }
+.sf-content { padding:1.25rem; }
+
+.sf-avatar { width:2rem; height:2rem; border-radius:50%; background:var(--sf-navy-700); color:#fff;
+  display:inline-flex; align-items:center; justify-content:center; font-size:.75rem; font-weight:700; }
+
+/* Sidebar responsive (mobile off-canvas) */
+.sf-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:1044; display:none; }
+@media (max-width: 991.98px){
+  .sf-sidebar { transform:translateX(-100%); }
+  .sf-sidebar.show { transform:translateX(0); }
+  .sf-main { margin-left:0; }
+  .sf-backdrop.show { display:block; }
+}
+
+/* Top-nav portals (customer / field) use Bootstrap navbar; only tweak brand */
+.sf-topnav .navbar-brand-mark { width:2.1rem; height:2.1rem; border-radius:.5rem; color:#fff;
+  display:inline-flex; align-items:center; justify-content:center; }
+
+/* --------------------------------------------------------------- Tables */
+.table thead th { background:#f7f9fc; font-size:.7rem; font-weight:700; text-transform:uppercase;
+  letter-spacing:.03em; color:#64748b; border-bottom-color:var(--sf-line); white-space:nowrap; }
+.table td { vertical-align:middle; font-size:.875rem; }
+.table-hover tbody tr:hover { background:#f7fafd; }
+.cell-id { font-family:"JetBrains Mono",monospace; font-size:.78rem; font-weight:600; color:var(--sf-blue); }
+
+/* -------------------------------------------------------- Timeline */
+.sf-timeline { list-style:none; margin:0; padding:0; }
+.sf-timeline li { position:relative; padding:0 0 1.1rem 2rem; }
+.sf-timeline li:last-child { padding-bottom:0; }
+.sf-timeline li::before { content:""; position:absolute; left:.65rem; top:1.35rem; bottom:-.15rem; width:2px; background:#e2e8f0; }
+.sf-timeline li:last-child::before { display:none; }
+.sf-timeline .tl-dot { position:absolute; left:0; top:0; width:1.5rem; height:1.5rem; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; font-size:.65rem; font-weight:700; }
+.sf-timeline .done .tl-dot   { background:var(--sf-blue); color:#fff; }
+.sf-timeline .current .tl-dot{ background:#fff; color:var(--sf-high); border:2px solid var(--sf-high); }
+.sf-timeline .todo .tl-dot   { background:#f1f5f9; color:#94a3b8; border:1px solid #e2e8f0; }
+.sf-timeline .tl-label { font-size:.85rem; font-weight:500; }
+.sf-timeline .current .tl-label { color:var(--sf-high); }
+.sf-timeline .todo .tl-label { color:#94a3b8; }
+
+/* -------------------------------------------------------------- Map card */
+/* Leaflet haritasının container'ı. Yükseklik çağıran view'da inline verilir. */
+.sf-map { position:relative; width:100%; background:#e7eef5; border-radius:.5rem; overflow:hidden; }
+.sf-map .leaflet-container { height:100%; width:100%; border-radius:inherit; font:inherit; background:#e7eef5; }
+.sf-marker { display:inline-block; border-radius:50%; }
+
+/* Adres autocomplete önerileri (Map Phase 4b) — adres input'unun altına açılır. */
+.sf-suggest { position:absolute; left:0; right:0; top:100%; z-index:1056; margin-top:2px;
+  background:#fff; border:1px solid #d4dbe4; border-radius:.4rem; box-shadow:0 6px 20px rgba(15,35,60,.12);
+  max-height:15rem; overflow-y:auto; }
+.sf-suggest-item { display:block; width:100%; text-align:left; border:0; background:none;
+  padding:.5rem .75rem; font-size:.85rem; line-height:1.3; color:#243447; cursor:pointer; }
+.sf-suggest-item:hover, .sf-suggest-item:focus { background:#eef4fb; }
+.sf-suggest-item + .sf-suggest-item { border-top:1px solid #f0f3f7; }
+
+/* -------------------------------------------------------- AI analysis card */
+.sf-ai-header { background:linear-gradient(90deg,#f5f3ff,#fff); border-bottom:1px solid #eef1f6; }
+.sf-ai-icon { width:2rem;height:2rem;border-radius:.4rem;background:#7c3aed;color:#fff;display:flex;align-items:center;justify-content:center; }
+.sf-confidence { height:.5rem; border-radius:1rem; background:#f1f5f9; overflow:hidden; }
+.sf-confidence > span { display:block; height:100%; background:linear-gradient(90deg,#8b5cf6,#6d28d9); }
+
+/* ------------------------------------------------------------ Notifications */
+.sf-notif { display:flex; gap:.75rem; padding:.75rem 1rem; border-bottom:1px solid #f2f4f8; }
+.sf-notif.unread { background:#f6f9fd; }
+.sf-notif .sf-notif-icon { width:2.25rem;height:2.25rem;border-radius:.4rem;display:flex;align-items:center;justify-content:center;flex-shrink:0; }
+
+/* Upload dropzone */
+.sf-dropzone { border:2px dashed #cdd6e4; border-radius:.5rem; background:#f8fafc; color:#64748b;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.35rem; cursor:pointer; padding:2rem; }
+.sf-dropzone:hover { border-color:var(--sf-blue); background:#f1f5f9; }
+
+.text-uppercase-label { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:#94a3b8; }
+
+/* ---------------------------------------------------------------- Phone field */
+.sf-phone-field .sf-phone-cc { flex:0 0 auto; }
+@media (max-width:420px) {
+  .sf-phone-field { flex-wrap:wrap; }
+  .sf-phone-field .sf-phone-cc,
+  .sf-phone-field .sf-phone-num { width:100%; max-width:none !important; border-radius:.375rem !important; }
+}
+
+@keyframes sf-pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:.45;transform:scale(.82);} }
+
+/* ------------------------------------------------- Micro-interactions
+   Çok hafif hover geri bildirimi. Kart ve bildirim öğelerinde hiç yoktu;
+   butonlarda yalnızca renk değişiyordu. Tasarım / palet / layout / HTML
+   aynı — sadece kısa geçiş + birkaç px translateY. prefers-reduced-motion
+   ayarı açık kullanıcılarda tüm hareket kapanır. */
+
+/* Butonun mevcut Bootstrap renk geçişine transform da eklenir. */
+.btn { transition: color .15s ease-in-out, background-color .15s ease-in-out,
+       border-color .15s ease-in-out, box-shadow .15s ease-in-out, transform .15s ease-in-out; }
+
+/* Kenarlıklı aksiyon butonları: 1px yukarı + soluk gölge.
+   İkon / nav / tablo aksiyon butonları (.border-0) düz kalır. */
+.btn-primary:not(.border-0):hover,
+.btn-info:not(.border-0):hover,
+.btn-outline-secondary:not(.border-0):hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(16,35,58,.12); }
+.btn-primary:not(.border-0):active,
+.btn-info:not(.border-0):active,
+.btn-outline-secondary:not(.border-0):active { transform: translateY(0); box-shadow: none; }
+
+/* Tıklanabilir kartlar (yalnızca <a>): birkaç px yukarı + yumuşak gölge. */
+.card { transition: box-shadow .18s ease, transform .18s ease; }
+a.card:hover  { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(16,35,58,.08); }
+a.card:active { transform: translateY(0); }
+
+/* Bildirim öğeleri: hafif hover arka planı (uygulamanın mevcut hover mavisi). */
+.sf-notif { transition: background-color .15s ease; }
+.sf-notif:hover { background:#eef4fb; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Hareketi kaldırır; gölge/renk gibi hareketsiz ipuçları kalır. */
+  .btn, .card, .sf-notif, .sf-sidebar { transition: none; }
+  .btn-primary:hover, .btn-info:hover, .btn-outline-secondary:hover,
+  .btn-primary:active, .btn-info:active, .btn-outline-secondary:active,
+  a.card:hover, a.card:active { transform: none; }
+  .prio-crit .badge-dot { animation: none; }
+}

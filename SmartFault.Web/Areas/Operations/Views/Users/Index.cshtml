@@ -1,0 +1,340 @@
+@using SmartFault.Web.Models.Enums
+@using SmartFault.Web.Services.Api
+@model List<UserListItemApiModel>
+@{
+    ViewData["Title"] = "Kullanıcı Yönetimi";
+    ViewData["Active"] = "users";
+    string RoleBadge(Role r) => r switch { Role.Operations => "st-assigned", Role.Field => "st-ontheway", _ => "st-reviewed" };
+    var unlinkedEmployees = ViewBag.UnlinkedEmployees as List<UnlinkedEmployeeApiModel> ?? new List<UnlinkedEmployeeApiModel>();
+
+    var userQuery = ViewData["Query"] as string;
+    var selectedRole = ViewData["SelectedRole"] as Role?;
+    var selectedActive = ViewData["SelectedActive"] as bool?;
+    var hasUserFilter = !string.IsNullOrEmpty(userQuery) || selectedRole is not null || selectedActive is not null;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Kullanıcı ve Rol Yönetimi</h1>
+        <p class="text-muted small mb-0">@ViewData["TotalCount"] hesap@(hasUserFilter ? " · geçerli filtreyle eşleşen" : " · tüm portallar genelinde")</p>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createUserModal">
+        <i class="bi bi-person-plus me-1"></i>Kullanıcı Oluştur
+    </button>
+</div>
+
+@if (TempData["UsersError"] is string err)
+{
+    <div class="alert alert-danger small">@err</div>
+}
+
+@if (TempData["InviteMessage"] is string inviteMsg)
+{
+    <div class="alert alert-success small">
+        @inviteMsg
+        @if (TempData["InviteLink"] is string inviteLink)
+        {
+            <div class="mt-2">
+                <span class="text-uppercase-label d-block">Tek kullanımlık aktivasyon bağlantısı</span>
+                <code class="user-select-all" style="word-break:break-all">@inviteLink</code>
+            </div>
+        }
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header"><div class="card-title">Hesaplar</div><div class="card-subtitle">Portal erişimi ve durum</div></div>
+            @* YENİ: Bu sayfada hiç arama/filtre yoktu. Arıza Kayıtları ve Sistem Kayıtları ile
+               aynı desen: GET form + name attribute + eşleşen controller parametresi. *@
+            <div class="card-body border-bottom">
+                <form method="get" class="row g-2 align-items-end">
+                    <div class="col-12 col-md-5">
+                        <label class="text-uppercase-label">Ara</label>
+                        <input name="q" value="@userQuery" class="form-control form-control-sm" placeholder="Ad, e-posta veya telefon...">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="text-uppercase-label">Rol</label>
+                        <select name="role" class="form-select form-select-sm">
+                            <option value="">Tüm roller</option>
+                            @foreach (var r in Enum.GetValues<Role>())
+                            {
+                                <option value="@r" selected="@(selectedRole == r)">@r.Label()</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="text-uppercase-label">Durum</label>
+                        <select name="active" class="form-select form-select-sm">
+                            <option value="">Tümü</option>
+                            <option value="true" selected="@(selectedActive == true)">Aktif</option>
+                            <option value="false" selected="@(selectedActive == false)">Pasif</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-funnel me-1"></i>Filtrele</button>
+                        @if (hasUserFilter)
+                        {
+                            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Temizle</a>
+                        }
+                    </div>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Kullanıcı</th><th>E-posta</th><th>Rol / Portal</th><th>Durum</th><th>Son Aktiflik</th><th class="text-end">İşlemler</th></tr></thead>
+                    <tbody>
+                        @* YENİ: filtre hiçbir hesapla eşleşmediğinde tablo sessizce boş kalmasın *@
+                        @if (Model.Count == 0)
+                        {
+                            <tr><td colspan="7" class="text-center text-muted small py-4">
+                                @(hasUserFilter ? "Bu filtrelerle eşleşen hesap yok." : "Henüz hesap yok.")
+                            </td></tr>
+                        }
+                        @foreach (var u in Model)
+                        {
+                            <tr>
+                                <td class="d-flex align-items-center gap-2">
+                                    <span class="sf-avatar" style="width:2rem;height:2rem;font-size:.7rem">@string.Concat(u.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => p[0]))</span>
+                                    <span class="fw-medium small">@u.Name</span>
+                                </td>
+                                <td class="text-muted small">@u.Email</td>
+                                <td><span class="badge-status @RoleBadge(u.Role)">@u.Role.Label()</span></td>
+                                <td>
+                                    @if (u.Active)
+                                    {
+                                        <span class="badge-status st-completed">Aktif</span>
+                                    }
+                                    else if (u.EmailConfirmedOn == null && u.LastActive == null)
+                                    {
+                                        <span class="badge-status st-onhold">Aktivasyon bekliyor</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-status st-cancelled">Pasif</span>
+                                    }
+                                </td>
+                                <td class="text-muted small">@(u.LastActive.HasValue ? u.LastActive.Value.ToString("dd.MM.yyyy HH:mm") : "Hiç")</td>
+                                <td class="text-end text-nowrap">
+                                    @{
+                                        var isPending = !u.Active && u.EmailConfirmedOn == null && u.LastActive == null;
+                                    }
+                                    <button type="button" class="btn btn-sm btn-outline-secondary border-0" title="Düzenle"
+                                            data-bs-toggle="modal" data-bs-target="#editUser-@u.Id">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    @if (!isPending)
+                                    {
+                                        <form asp-action="ToggleActive" asp-route-id="@u.Id" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary border-0"
+                                                    title="@(u.Active ? "Pasifleştir" : "Etkinleştir")">
+                                                <i class="bi @(u.Active ? "bi-slash-circle" : "bi-check-circle")"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                    @if (isPending)
+                                    {
+                                        <form asp-action="ResendInvitation" asp-route-id="@u.Id" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary border-0" title="Aktivasyon davetini yeniden gönder">
+                                                <i class="bi bi-envelope-arrow-up"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="ResetPassword" asp-route-id="@u.Id" method="post" class="d-inline js-confirm"
+                                              data-confirm="@u.Name kullanıcısına şifre sıfırlama bağlantısı gönderilsin mi? Yeni bir şifre belirleyene kadar mevcut şifresi çalışmaya devam eder.">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary border-0" title="Şifre sıfırlama bağlantısı gönder">
+                                                <i class="bi bi-key"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                    <button type="button" class="btn btn-sm btn-outline-secondary border-0 text-danger" title="Sil"
+                                            data-bs-toggle="modal" data-bs-target="#deleteUser-@u.Id">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <partial name="_Pagination" model="@(new PaginationVm((int)ViewData["Page"]!, (int)ViewData["TotalPages"]!, "Index", "Users"))" />
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header"><div class="card-title">Roller ve İzinler</div></div>
+            <div class="card-body d-grid gap-3">
+                @{
+                    var roleInfo = new[] {
+                                ("Müşteri", "Arıza bildirir, kendi kayıtlarını takip eder, kesintileri ve bildirimleri görür", "st-reviewed"),
+                                ("Operasyon", "Tam kontrol paneli, arıza kayıtları, yapay zeka incelemesi, iş emirleri, ekipler, raporlar, kullanıcılar, kayıtlar", "st-assigned"),
+                                ("Saha Personeli", "Atanan iş emirleri, görev akışı, durum ve malzeme güncellemeleri, saha haritası", "st-ontheway")
+                                };
+                }
+                @foreach (var (name, desc, css) in roleInfo)
+                {
+                    <div class="border rounded p-3">
+                        <span class="badge-status @css mb-2 d-inline-block">@name</span>
+                        <p class="small text-muted mb-0">@desc</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ===== CREATE USER modal =====
+   E-posta/SMTP Adım 4: hesap artık "pending" oluşturulur ve kullanıcıya kendi
+   parolasını belirleyeceği tek kullanımlık bir aktivasyon bağlantısı e-postalanır.
+   Düz/geçici parola üretilmez, gösterilmez, gönderilmez. SMTP yapılandırılmamışsa
+   bağlantı bu ekranda yöneticiye gösterilir (bkz. UsersController.Create). *@
+<div class="modal fade" id="createUserModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-semibold">Kullanıcı Hesabı Oluştur</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body d-grid gap-2">
+                    <div class="alert alert-info small mb-0">
+                        Hesap "beklemede" durumunda oluşturulur ve kullanıcının kendi şifresini
+                        belirlemesi için bir aktivasyon bağlantısı e-postalanır. Şifre üretilmez
+                        veya gönderilmez. Giden e-posta yapılandırılmamışsa tek kullanımlık
+                        bağlantı bunun yerine burada size gösterilir.
+                    </div>
+                    <div>
+                        <label class="text-uppercase-label">Ad</label>
+                        <input name="name" class="form-control" required />
+                    </div>
+                    <div>
+                        <label class="text-uppercase-label">E-posta</label>
+                        <input name="email" type="email" class="form-control" required />
+                    </div>
+                    <div>
+                        <partial name="_PhoneField" model="@(new PhoneFieldVm { NumberName = "phone", Label = "Telefon" })" />
+                    </div>
+                    <div>
+                        <label class="text-uppercase-label">Rol / Portal</label>
+                        <select name="role" id="createUserRole" class="form-select">
+                            @foreach (var r in Enum.GetValues<Role>())
+                            {
+                                <option value="@r">@r.Label()</option>
+                            }
+                        </select>
+                    </div>
+                    <div id="fieldEmployeeRow" style="display:none">
+                        <label class="text-uppercase-label">Personel ile Bağla</label>
+                        <select name="employeeId" class="form-select">
+                            <option value="">— personel seçin —</option>
+                            @foreach (var emp in unlinkedEmployees)
+                            {
+                                <option value="@emp.Id">@emp.Name (@emp.Team)</option>
+                            }
+                        </select>
+                        <div class="form-text">Saha hesapları mevcut bir personel kaydına bağlanmalıdır.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Hesap Oluştur</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@foreach (var u in Model)
+{
+    @* ===== EDIT modal ===== *@
+    <div class="modal fade" id="editUser-@u.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="Edit" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@u.Id" />
+                    <div class="modal-header">
+                        <h5 class="modal-title fs-6 fw-semibold">@u.Name düzenle</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    <div class="modal-body d-grid gap-2">
+                        <div>
+                            <label class="text-uppercase-label">Ad</label>
+                            <input name="name" class="form-control" value="@u.Name" required />
+                        </div>
+                        <div>
+                            <label class="text-uppercase-label">E-posta</label>
+                            <input name="email" type="email" class="form-control" value="@u.Email" required />
+                        </div>
+                        <div>
+                            <label class="text-uppercase-label">Rol / Portal</label>
+                            <select name="role" class="form-select">
+                                @foreach (var r in Enum.GetValues<Role>())
+                                {
+                                    <option value="@r" selected="@(r == u.Role)">@r.Label()</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Değişiklikleri Kaydet</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @* ===== DELETE modal ===== *@
+    <div class="modal fade" id="deleteUser-@u.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="Delete" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@u.Id" />
+                    <div class="modal-header">
+                        <h5 class="modal-title fs-6 fw-semibold">Kullanıcıyı Sil</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    <div class="modal-body text-muted small">
+                        <strong>@u.Name</strong> kullanıcısının hesabı silinsin mi? Bu geri alınamaz.
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                        <button type="submit" class="btn btn-danger btn-sm">Sil</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    @* Satır içi onsubmit/onchange yerine burada bağlanır: nonce'lu CSP altında
+       satır içi olay işleyicileri çalışmaz (Map Phase 5). Davranış aynı. *@
+    <script nonce="@Context.GetCspNonce()">
+        // Şifre sıfırlama formları — göndermeden önce onay iste.
+        document.querySelectorAll('form.js-confirm').forEach(function (f) {
+            f.addEventListener('submit', function (e) {
+                if (!window.confirm(f.dataset.confirm)) { e.preventDefault(); }
+            });
+        });
+
+        // Yeni hesap: rol "Field" ise çalışan seçimi satırını göster.
+        var roleSelect = document.getElementById('createUserRole');
+        if (roleSelect) {
+            roleSelect.addEventListener('change', function () {
+                document.getElementById('fieldEmployeeRow').style.display =
+                    this.value === 'Field' ? '' : 'none';
+            });
+        }
+    </script>
+}

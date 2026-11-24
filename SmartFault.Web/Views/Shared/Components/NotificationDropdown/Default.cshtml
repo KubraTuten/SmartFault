@@ -1,0 +1,31 @@
+@model List<NotificationApiModel>
+@{
+    var portal = ViewData["Portal"] as string ?? "Operations";
+    // Gerçek okunmamış sayısı controller'dan gelir (liste yalnızca en yeni 20).
+    var unread = ViewData["UnreadCount"] as int? ?? Model.Count(n => !n.Read);
+}
+<div class="dropdown">
+    <button class="btn btn-sm position-relative border-0" data-bs-toggle="dropdown" aria-expanded="false" title="Bildirimler">
+        <i class="bi bi-bell fs-6"></i>
+        @if (unread > 0)
+        {
+            <span class="position-absolute translate-middle badge rounded-pill bg-danger" style="top:.4rem;left:1.4rem;font-size:.55rem">@(unread > 99 ? "99+" : unread.ToString())</span>
+        }
+    </button>
+    <div class="dropdown-menu dropdown-menu-end shadow p-0" style="width:22rem;max-height:24rem;overflow-y:auto">
+        <div class="px-3 py-2 border-bottom fw-semibold small">Bildirimler</div>
+        @if (Model.Count == 0)
+        {
+            <div class="text-center text-muted small py-4">Henüz bildirim yok.</div>
+        }
+        else
+        {
+            @foreach (var n in Model.Take(6))
+            {
+                <partial name="_NotificationItem" model="n" />
+            }
+        }
+        <a class="d-block text-center small fw-semibold text-decoration-none py-2 border-top"
+           asp-area="@portal" asp-controller="Home" asp-action="Notifications">Tümünü gör</a>
+    </div>
+</div>

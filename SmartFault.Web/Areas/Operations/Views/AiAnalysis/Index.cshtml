@@ -1,0 +1,89 @@
+@model List<FaultApiModel>
+@{
+    ViewData["Title"] = "Yapay Zeka Analizi";
+    ViewData["Active"] = "ai";
+    var selectedId = ViewData["Selected"] as string;
+    var queue = Model.Where(f => f.Ai is not null).ToList();
+    // AI verisi yoksa First() hata veriyordu; artık boş durumda sayfa çökmek yerine
+    // uygun boş durum gösteriliyor.
+    var current = queue.Count == 0 ? null : (queue.FirstOrDefault(f => f.Id == selectedId) ?? queue[0]);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div><h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Yapay Zeka Sınıflandırma İncelemesi</h1>
+        <p class="text-muted small mb-0">Karar desteği · her sınıflandırmayı bir operatör onaylar</p></div>
+    <span class="badge rounded-pill" style="background:#f5f3ff;color:#6d28d9"><i class="bi bi-robot me-1"></i>@queue.Count(f => !f.Ai!.Accepted) inceleme bekliyor</span>
+</div>
+
+<div class="alert d-flex align-items-start gap-2 mb-3" style="background:#fffbeb;border:1px solid rgba(217,119,6,.25);color:#92400e">
+    <i class="bi bi-info-circle-fill mt-1"></i>
+    <div class="small">Yapay zeka <strong>yalnızca öneri</strong> sunar. Hiçbir şey otomatik uygulanmaz — her sınıflandırmanın bir arıza kaydını etkilemesinden önce bir operatörün Onayla ya da Değiştir demesi gerekir.</div>
+</div>
+
+@if (current is null)
+{
+    <div class="card">
+        <div class="card-body text-center py-5 text-muted">
+            <i class="bi bi-robot fs-1 d-block mb-2"></i>
+            Yapay zeka analizi için uygun arıza yok.
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header"><div class="card-title">İnceleme Kuyruğu</div><div class="card-subtitle">@queue.Count sınıflandırılmış arıza</div></div>
+                <div class="list-group list-group-flush">
+                    @foreach (var f in queue)
+                    {
+                        <a class="list-group-item list-group-item-action" asp-action="Index" asp-route-id="@f.Id"
+                           style="@(f.Id == current.Id ? "background:#eef4fb" : "")">
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="cell-id">@f.Id</div>
+                                    <div class="fw-medium small text-truncate">@f.Ai!.PredictedCategory</div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold small" style="color:#6d28d9">@f.Ai.Confidence%</div>
+                                    @if (f.Ai.Accepted) { <span class="badge-status st-completed" style="font-size:.6rem">Onaylandı</span> }
+                                    else { <span class="badge-status st-reported" style="font-size:.6rem">Beklemede</span> }
+                                </div>
+                            </div>
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card mb-3">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div><div class="card-title">Arıza @current.Id</div><div class="card-subtitle">@current.Address · bildirilme @current.ReportedOn.ToString("HH:mm")</div></div>
+                    <a class="btn btn-sm btn-outline-secondary" asp-controller="Faults" asp-action="Details" asp-route-id="@current.Id">Arızayı aç</a>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-sm-5">
+                            @{ var currentPhoto = current.Photos.FirstOrDefault(); }
+                            @if (currentPhoto != null)
+                            {
+                                <img src="@Url.Action("Get", "FaultPhotos", new { area = "", id = currentPhoto.Id })" class="rounded w-100" style="height:9rem;object-fit:cover" alt="">
+                            }
+                        </div>
+                        <div class="col-sm-7">
+                            <div class="text-uppercase-label">Bildiren açıklaması</div>
+                            <p class="small text-secondary">@current.Description</p>
+                            <div class="text-uppercase-label">Adres</div>
+                            <div class="small">@current.Address</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @* Full AI decision-support tool — Operations only *@
+            <partial name="_AiAnalysisCard" model="current.ToDisplayFault()" />
+        </div>
+    </div>
+}

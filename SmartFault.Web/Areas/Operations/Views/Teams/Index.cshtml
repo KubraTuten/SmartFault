@@ -1,0 +1,236 @@
+@using SmartFault.Web.Models.Enums
+@using SmartFault.Web.Models.ViewModels.Operations
+@using SmartFault.Web.Services.Api
+@model List<EmployeeListItemApiModel>
+@{
+    ViewData["Title"] = "Ekipler ve Personel";
+    ViewData["Active"] = "teams";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Ekipler ve Saha Personeli</h1>
+        <p class="text-muted small mb-0">@ViewData["TeamCount"] ekipte @ViewData["TotalCount"] personel</p>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addEmployeeModal">
+        <i class="bi bi-person-plus me-1"></i>Personel Ekle
+    </button>
+</div>
+
+@if (TempData["TeamsError"] is string err)
+{
+    <div class="alert alert-danger small">@err</div>
+}
+
+@if (TempData["InviteMessage"] is string inviteMsg)
+{
+    <div class="alert alert-success small">
+        @inviteMsg
+        @if (TempData["InviteLink"] is string inviteLink)
+        {
+            <div class="mt-2">
+                <span class="text-uppercase-label d-block">Tek kullanımlık aktivasyon bağlantısı</span>
+                <code class="user-select-all" style="word-break:break-all">@inviteLink</code>
+            </div>
+        }
+    </div>
+}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><partial name="_StatCard" model="@(new StatCardVm("Görevde", ViewData["OnTaskCount"]!.ToString()!, "aktif", "bi-tools", "#2b6cb0"))" /></div>
+    <div class="col-6 col-lg-3"><partial name="_StatCard" model="@(new StatCardVm("Müsait", ViewData["AvailableCount"]!.ToString()!, "hazır", "bi-person-check", "#15803d"))" /></div>
+    <div class="col-6 col-lg-3"><partial name="_StatCard" model="@(new StatCardVm("Çevrimdışı", ViewData["OfflineCount"]!.ToString()!, "vardiya dışı", "bi-person-dash", "#64748b"))" /></div>
+    <div class="col-6 col-lg-3"><partial name="_StatCard" model="@(new StatCardVm("Aktif İş Emri", ViewData["ActiveOrdersSum"]!.ToString()!, "canlı", "bi-clipboard-check", "#ea580c"))" /></div>
+</div>
+
+<div class="card">
+    <div class="card-header"><div class="card-title">Personel Dizini</div><div class="card-subtitle">Uygunluk ve iş yükü</div></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Personel</th><th>Ekip</th><th>Unvan</th><th>İletişim</th><th>Giriş</th><th>Durum</th><th class="text-center">Aktif</th><th class="text-center">Tamamlanan</th><th class="text-end">İşlemler</th></tr></thead>
+            <tbody>
+                @foreach (var e in Model)
+                {
+                    <tr>
+                        <td class="d-flex align-items-center gap-2">
+                            <span class="sf-avatar" style="width:2rem;height:2rem;font-size:.7rem">@string.Concat(e.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => p[0]))</span>
+                            <span class="fw-medium small">@e.Name</span>
+                        </td>
+                        <td class="small">@e.Team</td>
+                        <td class="text-muted small">@e.RoleTitle</td>
+                        <td class="text-muted small text-nowrap">@e.Phone</td>
+                        <td class="small">
+                            @if (e.HasLogin)
+                            {
+                                <span class="text-nowrap">@e.Email</span>
+                            }
+                            else
+                            {
+                                <span class="badge-status st-cancelled">Hesap yok</span>
+                            }
+                        </td>
+                        <td><span class="badge-status @e.Status.Css()">@e.Status.Label()</span></td>
+                        <td class="text-center fw-medium small">@e.ActiveOrders</td>
+                        <td class="text-center text-muted small">@e.CompletedOrders</td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary border-0" title="Görüntüle"
+                                    data-bs-toggle="modal" data-bs-target="#viewEmployee-@e.Id">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary border-0" title="Düzenle"
+                                    data-bs-toggle="modal" data-bs-target="#editEmployee-@e.Id">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary border-0 text-danger" title="Sil"
+                                    data-bs-toggle="modal" data-bs-target="#deleteEmployee-@e.Id">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <partial name="_Pagination" model="@(new PaginationVm((int)ViewData["Page"]!, (int)ViewData["TotalPages"]!, "Index", "Teams"))" />
+</div>
+
+@* ===== ADD EMPLOYEE modal ===== *@
+<div class="modal fade" id="addEmployeeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="Create" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-semibold">Personel Ekle</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body d-grid gap-2">
+                    <div>
+                        <label class="text-uppercase-label">Ad</label>
+                        <input name="Name" class="form-control" required />
+                    </div>
+                    <div>
+                        <label class="text-uppercase-label">Ekip</label>
+                        <input name="Team" class="form-control" required />
+                    </div>
+                    <div>
+                        <label class="text-uppercase-label">Unvan</label>
+                        <input name="RoleTitle" class="form-control" />
+                    </div>
+                    <div>
+                        <partial name="_PhoneField" model="@(new PhoneFieldVm { NumberName = "Phone", Label = "Telefon" })" />
+                    </div>
+                    <hr class="my-1" />
+                    <div>
+                        <label class="text-uppercase-label">Giriş E-postası (isteğe bağlı)</label>
+                        <input name="Email" type="email" class="form-control" placeholder="Bu kişi giriş yapmayacaksa boş bırakın" />
+                        <div class="form-text">Girilirse bir Saha portalı hesabı oluşturulur ve personelin kendi şifresini belirlemesi için bir aktivasyon bağlantısı e-postalanır. Şifre üretilmez.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Personel Ekle</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@foreach (var e in Model)
+{
+    @* ===== VIEW modal ===== *@
+    <div class="modal fade" id="viewEmployee-@e.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-semibold">@e.Name</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-6"><div class="text-uppercase-label">Ekip</div><div class="small">@e.Team</div></div>
+                        <div class="col-6"><div class="text-uppercase-label">Unvan</div><div class="small">@e.RoleTitle</div></div>
+                        <div class="col-6"><div class="text-uppercase-label">Telefon</div><div class="small">@e.Phone</div></div>
+                        <div class="col-6"><div class="text-uppercase-label">Giriş E-postası</div><div class="small">@(e.Email ?? "—")</div></div>
+                        <div class="col-6"><div class="text-uppercase-label">Durum</div><div class="small"><span class="badge-status @e.Status.Css()">@e.Status.Label()</span></div></div>
+                        <div class="col-6"><div class="text-uppercase-label">Aktif İş Emri</div><div class="small">@e.ActiveOrders</div></div>
+                        <div class="col-6"><div class="text-uppercase-label">Tamamlanan İş Emri</div><div class="small">@e.CompletedOrders</div></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Kapat</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ===== EDIT modal ===== *@
+    <div class="modal fade" id="editEmployee-@e.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="Edit" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@e.Id" />
+                    <div class="modal-header">
+                        <h5 class="modal-title fs-6 fw-semibold">@e.Name düzenle</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    <div class="modal-body d-grid gap-2">
+                        <div>
+                            <label class="text-uppercase-label">Ad</label>
+                            <input name="name" class="form-control" value="@e.Name" required />
+                        </div>
+                        <div>
+                            <label class="text-uppercase-label">Ekip</label>
+                            <input name="team" class="form-control" value="@e.Team" required />
+                        </div>
+                        <div>
+                            <label class="text-uppercase-label">Unvan</label>
+                            <input name="roleTitle" class="form-control" value="@e.RoleTitle" />
+                        </div>
+                        <div>
+                            <partial name="_PhoneField" model="@PhoneFieldVm.FromStored("phone", e.Phone, "Telefon")" />
+                        </div>
+                        <div>
+                            <label class="text-uppercase-label">Durum</label>
+                            <select name="status" class="form-select">
+                                @foreach (var s in Enum.GetValues<EmployeeStatus>())
+                                {
+                                    <option value="@s" selected="@(s == e.Status)">@s.Label()</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Değişiklikleri Kaydet</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @* ===== DELETE modal ===== *@
+    <div class="modal fade" id="deleteEmployee-@e.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="Delete" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@e.Id" />
+                    <div class="modal-header">
+                        <h5 class="modal-title fs-6 fw-semibold">Personeli Kaldır</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    <div class="modal-body text-muted small">
+                        <strong>@e.Name</strong>, @e.Team ekibinden kaldırılsın mı? @(e.HasLogin ? "Giriş hesabı korunur ancak bağlantısı kesilir ve pasifleştirilir." : "")
+                        Bu geri alınamaz.
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                        <button type="submit" class="btn btn-danger btn-sm">Kaldır</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}

@@ -1,0 +1,95 @@
+@model List<FaultApiModel>
+@{
+    ViewData["Title"] = "Arızalarım";
+    ViewData["Active"] = "myfaults";
+    string[] Steps = { "Bildirildi", "İnceleniyor", "Ekibe Atandı", "Ekip Yolda", "Devam Ediyor", "Giderildi" };
+}
+
+<h1 class="h4 fw-bold" style="color:var(--sf-navy-800)">Arıza Kayıtlarım</h1>
+<p class="text-muted small">Bildirdiğiniz her arızanın durumunu takip edin.</p>
+
+@* değerlendirme kaydedildikten sonra dönen geri bildirim. *@
+@if (TempData["RatingSuccess"] is string ratingOk)
+{
+    <div class="alert alert-success py-2 small">@ratingOk</div>
+}
+@if (TempData["RatingError"] is string ratingErr)
+{
+    <div class="alert alert-danger py-2 small">@ratingErr</div>
+}
+@if (TempData["FaultError"] is string faultErr)
+{
+    <div class="alert alert-danger py-2 small">@faultErr</div>
+}
+
+<div class="accordion" id="faultAccordion">
+    @for (var i = 0; i < Model.Count; i++)
+    {
+        var f = Model[i];
+        var step = (int)f.Status;
+        var photo = f.Photos.FirstOrDefault();
+        <div class="accordion-item mb-2 border rounded overflow-hidden">
+            <h2 class="accordion-header">
+                <button class="accordion-button @(i == 0 ? "" : "collapsed") bg-white" type="button"
+                        data-bs-toggle="collapse" data-bs-target="#f-@i">
+                    @if (photo != null)
+                    {
+                        <img src="@Url.Action("Get", "FaultPhotos", new { area = "", id = photo.Id })" class="rounded me-3" style="width:2.75rem;height:2.75rem;object-fit:cover" alt="">
+                    }
+                    <span class="flex-grow-1 text-start">
+                        <span class="fw-semibold small">@f.CategoryName <span class="cell-id ms-1">@f.Id</span></span>
+                        <span class="d-block text-muted text-truncate" style="font-size:.75rem">@f.Address · @f.ReportedOn.ToString("dd.MM.yyyy HH:mm") tarihinde bildirildi</span>
+                    </span>
+                    <span class="me-3"><partial name="_StatusBadge" model="f.Status" /></span>
+                </button>
+            </h2>
+            <div id="f-@i" class="accordion-collapse collapse @(i == 0 ? "show" : "")" data-bs-parent="#faultAccordion">
+                <div class="accordion-body">
+                    <div class="row g-4">
+                        <div class="col-md-7">
+                            <div class="text-uppercase-label mb-1">Açıklamanız</div>
+                            <p class="small text-secondary">@f.Description</p>
+                            <div class="row g-3 mt-1">
+                                <div class="col-6"><div class="text-uppercase-label">Referans</div><div class="cell-id">@f.Id</div></div>
+                                <div class="col-6"><div class="text-uppercase-label">Bildirilme</div><div class="small">@f.ReportedOn.ToString("dd.MM.yyyy HH:mm")</div></div>
+                            </div>
+                            @if (f.Status == FaultStatus.Resolved)
+                            {
+                                @* Her yıldız, kendi puanını gönderen gerçek bir submit düğmesi (bu sayede ekstra JS veya CSS gerekmiyor)*@
+                                <div class="border rounded p-3 mt-3">
+                                    <div class="text-uppercase-label mb-2">Bu hizmeti değerlendirin</div>
+                                    <form asp-action="SubmitRating" asp-route-id="@f.Id" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <div class="fs-5 text-warning mb-2">
+                                            @for (var s = 1; s <= 5; s++)
+                                            {
+                                                <button type="submit" name="rating" value="@s"
+                                                        class="btn btn-link p-0 border-0 align-baseline text-warning text-decoration-none"
+                                                        title="@s yıldız"
+                                                        aria-label="5 üzerinden @s puan ver">
+                                                    <i class="bi @(s <= (f.Rating ?? 0) ? "bi-star-fill" : "bi-star")"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                        <textarea name="comment" class="form-control form-control-sm" rows="2" placeholder="İsteğe bağlı yorum bırakın…">@f.RatingComment</textarea>
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary mt-2">Değerlendir</button>
+                                    </form>
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="bg-light rounded p-3 small text-muted mt-3 mb-0">Bir saha ekibi bilgilendirildi. Güncellemeleri burada ve bildirimler aracılığıyla alacaksınız.</p>
+                            }
+                        </div>
+                        <div class="col-md-5">
+                            <div class="border rounded p-3">
+                                <div class="text-uppercase-label mb-3">Takip</div>
+                                <partial name="_Timeline" model="@(new TimelineVm(Steps, step, "Yakın zamanda güncellendi"))" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

@@ -1,0 +1,64 @@
+@model SmartFault.Web.Services.Api.MyProfileApiModel
+
+@{
+    ViewData["Title"] = "Profil";
+    ViewData["Active"] = "profile";
+
+    string initials = "US";
+    if (!string.IsNullOrEmpty(Model?.Name))
+    {
+        var parts = Model.Name.Trim().Split(' ');
+        if (parts.Length >= 2)
+        {
+            initials = $"{parts[0][0]}{parts[^1][0]}".ToUpper();
+        }
+        else if (parts.Length == 1 && parts[0].Length >= 2)
+        {
+            initials = parts[0].Substring(0, 2).ToUpper();
+        }
+    }
+}
+
+<h1 class="h4 fw-bold" style="color:var(--sf-navy-800)">Profilim</h1>
+<p class="text-muted small">Hesap ve iletişim bilgileriniz.</p>
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body p-4">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="sf-avatar" style="width:4rem;height:4rem;font-size:1.25rem">@initials</span>
+                    <div>
+                        <div class="fw-bold fs-5" style="color:var(--sf-navy-800)">@(Model?.Name ?? "Müşteri")</div>
+                        <div class="text-muted small">Bireysel müşteri</div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    @if (TempData["ProfileSuccess"] is string profOk)
+                    {
+                        <div class="alert alert-success small">@profOk</div>
+                    }
+                    @if (TempData["ProfileError"] is string profErr)
+                    {
+                        <div class="alert alert-danger small">@profErr</div>
+                    }
+                    <form asp-action="SaveProfile" method="post">
+                        @Html.AntiForgeryToken()
+                        <label class="form-label text-uppercase-label">Ad Soyad</label>
+                        <input name="name" class="form-control mb-3" value="@Model?.Name" required>
+
+                        <label class="form-label text-uppercase-label">E-posta</label>
+                        <input class="form-control mb-3" value="@Model?.Email" readonly title="E-posta buradan değiştirilemez — giriş kimliğinizdir.">
+
+                        <div class="mb-3">
+                            <partial name="_PhoneField" model="@PhoneFieldVm.FromStored("phone", Model?.Phone, "Telefon")" />
+                        </div>
+
+                        <button type="submit" class="btn btn-info text-white">Değişiklikleri Kaydet</button>
+                        <a class="btn btn-outline-secondary" asp-area="" asp-controller="Account" asp-action="ChangePassword">Şifre Değiştir</a>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

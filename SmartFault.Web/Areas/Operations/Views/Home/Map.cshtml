@@ -1,0 +1,87 @@
+@model List<FaultApiModel>
+@{
+    ViewData["Title"] = "Arıza Haritası";
+    ViewData["Active"] = "map";
+    var categories = ViewBag.Categories as List<string> ?? new();
+    var selectedCategory = ViewBag.SelectedCategory as string;
+    var selectedPriority = ViewBag.SelectedPriority as Priority?;
+    var selectedStatus = ViewBag.SelectedStatus as FaultStatus?;
+    // Details sayfasına "← Arıza Haritasına Dön" olarak dönebilmek için aktif filtreler + etiket taşınıyor.
+    var currentUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+    ViewData["MapDetailsBase"] = "/Operations/Faults/Details/";
+}
+
+@section Head {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <script src="~/lib/leaflet/leaflet.js"></script>
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div><h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Şebeke Arıza Haritası</h1>
+        <p class="text-muted small mb-0">Arızaların coğrafi dağılımı</p></div>
+    <form method="get" id="mapFilters" class="d-flex flex-wrap gap-2">
+        <select name="category" class="form-select form-select-sm" style="width:auto"
+                asp-items="@(new SelectList(categories, selectedCategory))"><option value="">Tüm kategoriler</option></select>
+        <select name="priority" class="form-select form-select-sm" style="width:auto">
+            <option value="">Tüm öncelikler</option>
+            @foreach (var p in Enum.GetValues<Priority>())
+            {
+                <option value="@p" selected="@(p == selectedPriority)">@p.Label()</option>
+            }
+        </select>
+        <select name="status" class="form-select form-select-sm" style="width:auto">
+            <option value="">Giderilenler hariç tümü</option>
+            @foreach (var s in Enum.GetValues<FaultStatus>())
+            {
+                <option value="@s" selected="@(s == selectedStatus)">@s.Label()</option>
+            }
+        </select>
+        @if (!string.IsNullOrEmpty(selectedCategory) || selectedPriority is not null || selectedStatus is not null)
+        {
+            <a asp-action="Map" class="btn btn-outline-secondary btn-sm">Temizle</a>
+        }
+    </form>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                @{ ViewData["MapHeight"] = "540px"; }
+                <partial name="_MapCard" model="Model.Select(f => f.ToDisplayFault()).ToList()" />
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header"><div class="card-title">@(selectedStatus is null ? "Aktif Arızalar" : "Arızalar")</div><div class="card-subtitle">haritada @Model.Count</div></div>
+            <div class="list-group list-group-flush overflow-auto" style="max-height:540px">
+                @if (Model.Count == 0)
+                {
+                    <div class="text-center text-muted small py-4">Bu filtrelerle eşleşen arıza yok.</div>
+                }
+                @foreach (var f in Model)
+                {
+                    <a class="list-group-item list-group-item-action" asp-controller="Faults" asp-action="Details" asp-route-id="@f.Id"
+                       asp-route-returnUrl="@currentUrl" asp-route-returnLabel="Arıza Haritası">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="sf-marker" style="background:var(--sf-@(f.Priority == Priority.Critical ? "crit" : f.Priority == Priority.High ? "high" : f.Priority == Priority.Medium ? "med" : "low"));position:static;width:.85rem;height:.85rem"></span>
+                            <div class="flex-grow-1 min-w-0"><div class="cell-id">@f.Id</div><div class="small text-truncate">@f.CategoryName</div><div class="text-muted text-truncate" style="font-size:.72rem">@f.Address</div></div>
+                            <partial name="_PriorityBadge" model="f.Priority" />
+                        </div>
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @* Filtre seçimlerinde formu otomatik gönderir. Satır içi onchange yerine burada:
+       nonce'lu CSP altında satır içi olay işleyicileri çalışmaz (Map Phase 5). *@
+    <script nonce="@Context.GetCspNonce()">
+        document.querySelectorAll('#mapFilters select').forEach(function (s) {
+            s.addEventListener('change', function () { s.form.submit(); });
+        });
+    </script>
+}

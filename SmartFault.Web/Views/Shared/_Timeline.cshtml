@@ -1,0 +1,22 @@
+@model TimelineVm
+@if (!string.IsNullOrEmpty(Model.Subtitle))
+{
+    <p class="text-muted small mb-3">@Model.Subtitle</p>
+}
+<ul class="sf-timeline">
+    @for (var i = 0; i < Model.Steps.Length; i++)
+    {
+        var cls = i < Model.CurrentIndex ? "done" : i == Model.CurrentIndex ? "current" : "todo";
+        <li class="@cls">
+            @if (i < Model.CurrentIndex)
+            {
+                <span class="tl-dot"><i class="bi bi-check"></i></span>
+            }
+            else
+            {
+                <span class="tl-dot">@(i + 1)</span>
+            }
+            <span class="tl-label">@Model.Steps[i]</span>
+        </li>
+    }
+</ul>

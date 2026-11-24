@@ -1,0 +1,156 @@
+# SmartFault
+
+Elektrik dağıtım şirketi için akıllı arıza yönetim sistemi. Müşteriler ve misafir
+kullanıcılar arıza bildirir, operasyon ekibi arızaları sınıflandırıp iş emri oluşturur,
+saha ekipleri de iş emirlerini tamamlanana kadar yürütür.
+
+## Mimari
+
+```
+Tarayıcı ──► SmartFault.Web (ASP.NET Core MVC) ──HTTP/JSON + JWT──► SmartFault.Api (ASP.NET Core Web API) ──► SQL Server
+```
+
+| Proje | Görevi |
+| --- | --- |
+| `SmartFault.Web` | MVC uygulaması: Razor view'lar, cookie authentication, role göre ayrılmış area'lar. Veriyi typed `HttpClient` servisleriyle API üzerinden okur ve yazar (`SmartFault.Web/Services/Api/`). Entity Framework Core migration'ları da bu projededir (`SmartFault.Web/Migrations/`). |
+| `SmartFault.Api` | Web API: SQL Server üzerinde Entity Framework Core 8, JWT bearer authentication, Swagger. İş kuralları, denetim kaydı ve bildirimler burada çalışır. |
+| `SmartFault.Web.Tests` | Yardımcı sınıflar, parola politikası, telefon numarası, e-posta şablonları ve durum kuralları için xUnit testleri. |
+
+## Portallar
+
+| Portal | Kullanıcı | Özellikler |
+| --- | --- | --- |
+| **Misafir** | Hesabı olmayan herkes | Arıza bildirme, arıza numarasıyla bildirimi takip etme. |
+| **Müşteri** | Kayıtlı müşteriler | Fotoğraf ve harita konumuyla arıza bildirme, kendi bildirimlerini takip etme, planlı kesintiler, bildirimler. |
+| **Operasyon** | Kontrol merkezi ve yöneticiler | Gösterge paneli, arıza kaydı, yapay zekâ analiz incelemesi, iş emirleri, planlı kesintiler, ekipler, kullanıcılar, arama, raporlar, denetim kayıtları. |
+| **Saha** | Saha ekipleri | Atanan görevler, görev akışı (kabul, yola çıkış, çalışma, tamamlama), planlı işler, fotoğraf ve not ekleme. |
+
+## Temel özellikler
+
+- **Kimlik doğrulama:** Giriş, müşteri kaydı, e-postayla hesap aktivasyonu ve parola sıfırlama, hesap kilitleme, parola politikası, PBKDF2 ile parola hash'leme. JWT'yi API üretir, Web onu authentication cookie'sinde saklar.
+- **İş emri akışı:** Kabul, reddetme, bekletme, devam ettirme, devretme ve destek ekibi ekleme; personelin iş yüküne göre atama.
+- **Harita:** Leaflet haritası; Nominatim uyumlu bir geocoding sağlayıcısıyla (varsayılan LocationIQ) adres arama ve autocomplete.
+- **Arıza fotoğrafları:** Magic bytes ile doğrulanır, `wwwroot` dışında (`SmartFault.Web/storage/`) saklanır ve yalnızca yetki kontrolü yapan bir controller üzerinden sunulur.
+- **E-posta:** MailKit ile SMTP. SMTP ayarlanmamışsa e-postalar gönderilmez, uygulama loguna yazılır.
+- **Güvenlik:** Antiforgery token, Content Security Policy, rate limiting, reverse proxy için forwarded header desteği.
+- **Loglama:** Serilog ile konsola ve günlük dönen dosyalara (`SmartFault.Web/logs/`) log; veri değiştiren her işlem için veritabanında denetim kaydı.
+- **Yapay zekâ sınıflandırması:** Yapay zekâ yalnızca kategori ve öncelik önerir, kararı her zaman operatör verir. Dış görüntü sınıflandırma servisi `SmartFault.Web/Services/IAiClassificationService.cs` arayüzüyle tanımlıdır ve henüz bağlı değildir.
+
+## Gereksinimler
+
+- .NET 8 SDK
+- SQL Server veya SQL Server LocalDB
+- `dotnet-ef` aracı (`dotnet tool install --global dotnet-ef`)
+
+## Sıfırdan kurulum
+
+Uygulama başlarken veritabanını otomatik oluşturmaz ve içine başlangıç verisi eklemez.
+Aşağıdaki adımlar boş bir veritabanından çalışan bir sisteme kadar gereken her şeyi kapsar.
+Bütün komutlar depo kökünden çalıştırılır.
+
+### 1. Bağlantı dizesi
+
+İki proje de `ConnectionStrings:DefaultConnection` değerini kullanır. Varsayılan değer,
+Windows kimlik doğrulamasıyla LocalDB üzerindeki `SmartFault` veritabanıdır:
+
+- `SmartFault.Web/appsettings.json`
+- `SmartFault.Api/SmartFault.Api/appsettings.json`
+
+Farklı bir SQL Server kullanılacaksa iki dosyadaki değer birlikte değiştirilir. Şifre
+içeren bir bağlantı dizesi bu dosyalara yazılmaz; user secrets veya
+`ConnectionStrings__DefaultConnection` ortam değişkeniyle verilir.
+
+### 2. Veritabanı şeması
+
+```bash
+dotnet ef database update --project SmartFault.Web
+```
+
+### 3. Gizli değerler
+
+Bu değerler `appsettings.json` dosyalarında tutulmaz. Geliştirmede user secrets ile,
+production'da ortam değişkeniyle (`Jwt__Key`, `Geocoding__ApiKey`, `Email__UserName`,
+`Email__Password`) verilir.
+
+```bash
+# Zorunlu: JWT imzalama anahtarı, en az 32 bayt
+dotnet user-secrets set "Jwt:Key" "<uzun-rastgele-deger>" --project SmartFault.Api/SmartFault.Api
+
+# İsteğe bağlı: geocoding ve SMTP
+dotnet user-secrets set "Geocoding:ApiKey" "<anahtar>" --project SmartFault.Web
+dotnet user-secrets set "Email:UserName" "<kullanici>" --project SmartFault.Web
+dotnet user-secrets set "Email:Password" "<parola>" --project SmartFault.Web
+```
+
+`Jwt:Key` tanımlı değilse API açılmaz ve nasıl ayarlanacağını söyleyen bir hata verir.
+
+### 4. Arıza kategorileri
+
+Kategorilerin uygulama içinde bir yönetim ekranı yoktur, SQL ile eklenir. `Diğer`
+kategorisinin adı kodda sabit olarak kullanılır (bu kategori seçilince daha ayrıntılı
+açıklama istenir), bu yüzden bu ad birebir aynı yazılmalıdır.
+
+```sql
+INSERT INTO Categories (Name, Active) VALUES
+(N'Direk Hasarı', 1),
+(N'Trafo Arızası', 1),
+(N'Enerji Hattı Kopması', 1),
+(N'İzolatör Hasarı', 1),
+(N'Sokak Aydınlatması Arızası', 1),
+(N'Sayaç Arızası', 1),
+(N'Kablo Arızası', 1),
+(N'Diğer', 1);
+```
+
+### 5. Uygulamaları çalıştırma
+
+Önce API, sonra Web başlatılır:
+
+```bash
+dotnet run --project SmartFault.Api/SmartFault.Api --launch-profile http   # http://localhost:5108, Swagger: /swagger
+dotnet run --project SmartFault.Web                                         # https://localhost:53894
+```
+
+Web, API'ye `SmartFault.Web/appsettings.json` içindeki `Api:BaseUrl` adresinden bağlanır.
+
+### 6. İlk Operasyon hesabı
+
+Uygulamada kayıt ekranı yalnızca müşteri hesabı açar. Operasyon ve saha hesaplarını bir
+Operasyon kullanıcısı davet eder. Bu yüzden ilk Operasyon hesabı tek bir SQL komutuyla
+oluşturulur:
+
+1. Web uygulamasında `/Account/Register` sayfasından normal bir hesap açın. Parola,
+   uygulamanın parola politikasına göre kontrol edilir ve hash'lenerek saklanır.
+2. Oturumu kapatın.
+3. Bu hesabın rolünü veritabanında Operasyon yapın:
+
+   ```sql
+   UPDATE Users SET Role = N'Operations' WHERE Email = N'<kayit-olurken-kullanilan-e-posta>';
+   ```
+
+4. Aynı e-posta ve parolayla yeniden giriş yapın. Hesap artık Operasyon portalını açar.
+
+### 7. Ekipler, personel ve diğer kullanıcılar
+
+Bundan sonraki her şey uygulama içinden, Operasyon portalında yapılır:
+
+- **Ekipler ve personel:** Operasyon > Ekipler ekranından personel eklenir. Personelin ekip adı yazılır; o adla bir ekip yoksa otomatik oluşturulur.
+- **Saha kullanıcıları:** Personel eklenirken e-posta da girilirse o personel için bir saha hesabı davet edilir. Var olan bir personele sonradan hesap açmak için Operasyon > Kullanıcılar ekranında saha rolü seçilip personel bağlanır.
+- **Yeni Operasyon kullanıcıları:** Operasyon > Kullanıcılar ekranından davet edilir.
+- **Aktivasyon:** Davet edilen hesap, davet e-postasındaki bağlantıyla parolasını belirleyip aktifleşir. SMTP ayarlanmamışsa aktivasyon bağlantısı davet sonrasında ekranda gösterilir ve uygulama loguna yazılır.
+
+## Testler
+
+```bash
+dotnet test SmartFault.Web/SmartFault.Web.sln
+```
+
+## Notlar
+
+- `SmartFault.Web/storage/` ve `SmartFault.Web/logs/` klasörleri çalışma sırasında uygulama tarafından oluşturulur ve depoya dahil edilmez.
+
+## Geliştirme aşamasında
+
+- **Görüntü işleme ve yapay zekâ ile fotoğraftan arıza tahmini:** Arıza fotoğrafından kategori ve öncelik önerecek dış servis `SmartFault.Web/Services/IAiClassificationService.cs` arayüzüyle tanımlıdır, ancak henüz bir implementasyonu yoktur ve uygulamaya bağlı değildir. `appsettings.json` içindeki `AiApi` bölümü bu entegrasyon için ayrılmıştır.
+- **SMS ile telefon doğrulamalı giriş:** Planlanıyor; kod tarafında henüz bir çalışma yoktur.
+- **SMTP ile e-posta gönderiminin gerçek sunucuyla doğrulanması:** `SmartFault.Web/Services/SmtpEmailSender.cs` StartTls (587) ve SslOnConnect (465) bağlantılarını destekler, ancak şimdiye kadar yalnızca yerel, şifresiz bir test sunucusuyla denenmiştir. Gerçek bir e-posta sunucusuyla yapılandırılıp test edilmesi gerekiyor.

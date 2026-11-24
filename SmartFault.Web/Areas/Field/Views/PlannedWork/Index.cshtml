@@ -1,0 +1,74 @@
+@using SmartFault.Web.Models.ViewModels.Field
+@using SmartFault.Web.Services
+@model List<PlannedWorkVm>
+@{
+    ViewData["Title"] = "Planlı İşler";
+    ViewData["Active"] = "plannedwork";
+    var open = Model.Where(r => !r.IsDone).ToList();
+    var done = Model.Where(r => r.IsDone).ToList();
+
+    (string Text, string Css) BucketBadge(OutageBucket b) => b switch
+    {
+        OutageBucket.Active => ("Şu anda aktif", "st-inprogress"),
+        OutageBucket.Upcoming => ("Yaklaşan", "st-reviewed"),
+        OutageBucket.Completed => ("Geçmiş", "st-completed"),
+        _ => ("İptal Edildi", "st-cancelled")
+    };
+}
+
+<div class="mb-3">
+    <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Planlı İşler</h1>
+    <p class="text-muted small mb-0">
+        @open.Count açık · @(ViewData["TeamName"] as string ?? "ekibinize") atanan planlı kesintiler
+    </p>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-calendar-event fs-1 text-muted"></i>
+            <h2 class="h6 fw-bold mt-3" style="color:var(--sf-navy-800)">Planlı iş yok</h2>
+            <p class="text-muted small mb-0">Ekibiniz herhangi bir planlı kesintiye atanmadı.</p>
+        </div>
+    </div>
+}
+
+@foreach (var r in open)
+{
+    var badge = BucketBadge(r.Bucket);
+    <a class="card mb-2 text-decoration-none d-block" asp-action="Details" asp-route-id="@r.Assignment.OutageId">
+        <div class="card-body py-3">
+            <div class="d-flex align-items-center gap-3">
+                <span class="d-inline-flex align-items-center justify-content-center rounded flex-shrink-0"
+                      style="width:2.4rem;height:2.4rem;background:#eef4fb;color:var(--sf-navy-700)">
+                    <i class="bi bi-calendar-event"></i>
+                </span>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="fw-semibold small">@r.Assignment.Area</div>
+                    <div class="text-muted text-truncate" style="font-size:.75rem">
+                        @r.Assignment.OutageId · @r.Assignment.StartsOn.ToString("d MMM · HH:mm") – @r.Assignment.EndsOn.ToString("HH:mm")
+                    </div>
+                </div>
+                <span class="badge-status @badge.Css">@badge.Text</span>
+            </div>
+        </div>
+    </a>
+}
+
+@if (done.Any())
+{
+    <div class="text-uppercase-label mt-4 mb-2">Ekibinizin tamamladıkları</div>
+    @foreach (var r in done)
+    {
+        <a class="card mb-2 text-decoration-none d-block opacity-75" asp-action="Details" asp-route-id="@r.Assignment.OutageId">
+            <div class="card-body py-2 d-flex align-items-center gap-3">
+                <i class="bi bi-check-circle-fill" style="color:var(--sf-green)"></i>
+                <div class="flex-grow-1 min-w-0">
+                    <div class="fw-semibold small">@r.Assignment.Area</div>
+                    <div class="text-muted" style="font-size:.72rem">@r.Assignment.OutageId · bitiş @r.Assignment.EndedOn?.ToString("d MMM · HH:mm")</div>
+                </div>
+            </div>
+        </a>
+    }
+}

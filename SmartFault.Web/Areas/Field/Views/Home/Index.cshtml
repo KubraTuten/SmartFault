@@ -1,0 +1,96 @@
+@model FieldDashboardVm
+@{
+    ViewData["Title"] = "Saha Kontrol Paneli";
+    ViewData["Active"] = "dashboard";
+    // "Açık iş" tanımı WorkOrderStatusExtensions.IsOpen'da tek yerde tutuluyor.
+    var active = Model.Tasks.Where(t => t.Status.IsOpen()).ToList();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Merhaba, @Model.EmployeeName.Split(' ')[0]</h1>
+        <p class="text-muted small mb-0">@Model.Team · bugün @active.Count aktif görev</p>
+    </div>
+
+    @* Tek uygunluk anahtarı *@
+    <form asp-area="Field" asp-controller="Home" asp-action="ToggleAvailability" method="post" class="m-0 p-0">
+        @Html.AntiForgeryToken()
+        <div class="form-check form-switch d-flex align-items-center gap-2 m-0 p-0">
+            <input class="form-check-input m-0" type="checkbox" role="switch" id="availToggle"
+                   @(Model.Available ? "checked" : "")
+                   style="width:2.6rem;height:1.4rem;cursor:pointer">
+            <label class="form-check-label small fw-semibold" for="availToggle">
+                <span class="badge-dot d-inline-block align-middle me-1"
+                      style="background:var(--sf-@(Model.Available ? "green" : "navy-400"));width:.5rem;height:.5rem;border-radius:50%"></span>
+                @(Model.Available ? "Müsait" : "Çevrimdışı")
+            </label>
+        </div>
+    </form>
+</div>
+
+@* Belirgin yeni-atama uyarısı *@
+@if (Model.CriticalAlert is not null)
+{
+    var a = Model.CriticalAlert;
+    <a class="d-block text-decoration-none mb-3" asp-area="Field" asp-controller="Tasks" asp-action="Details" asp-route-id="@a.Id">
+        <div class="rounded-3 p-3 text-white sf-pulse" style="background:linear-gradient(135deg,#c81e1e,#ea580c)">
+            <div class="d-flex align-items-start gap-3">
+                <i class="bi bi-bell-fill fs-4"></i>
+                <div class="flex-grow-1">
+                    <div class="text-uppercase fw-bold" style="font-size:.65rem;letter-spacing:.08em;opacity:.85">Yeni İş Emri Atandı</div>
+                    <div class="fw-bold">@a.Id · @a.Location</div>
+                    <div class="small" style="opacity:.9">Kritik öncelik · @a.DueOn.ToString("HH:mm") itibarıyla bekleniyor</div>
+                </div>
+                <span class="btn btn-light btn-sm fw-semibold text-nowrap">Aç <i class="bi bi-arrow-right"></i></span>
+            </div>
+        </div>
+    </a>
+}
+
+<div class="row g-2 mb-3">
+    <div class="col-4"><partial name="_StatCard" model="@(new StatCardVm("Aktif", active.Count.ToString(), "bugün", "bi-clipboard-check", "#2b6cb0"))" /></div>
+    <div class="col-4"><partial name="_StatCard" model="@(new StatCardVm("Kritik", active.Count(t => t.Priority == Priority.Critical).ToString(), "acil", "bi-fire", "#c81e1e"))" /></div>
+    <div class="col-4"><partial name="_StatCard" model="@(new StatCardVm("Tamamlanan", Model.CompletedTotal.ToString(), "toplam", "bi-check2-circle", "#15803d"))" /></div>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-title">Bugünkü Görevler</div>
+        <a class="small fw-semibold text-decoration-none" asp-area="Field" asp-controller="Tasks" asp-action="Index">Tüm görevler</a>
+    </div>
+    <div class="list-group list-group-flush">
+        @foreach (var t in active)
+        {
+            <a class="list-group-item list-group-item-action" asp-area="Field" asp-controller="Tasks" asp-action="Details" asp-route-id="@t.Id">
+                <div class="d-flex align-items-center gap-3">
+                    <span class="sf-marker" style="position:static;width:.9rem;height:.9rem;background:var(--sf-@(t.Priority == Priority.Critical ? "crit" : t.Priority == Priority.High ? "high" : t.Priority == Priority.Medium ? "med" : "low"))"></span>
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="fw-semibold small text-truncate">@t.Location</div>
+                        <div class="text-muted text-truncate" style="font-size:.75rem">@t.Id · termin @t.DueOn.ToString("HH:mm")</div>
+                    </div>
+                    <div class="text-end d-flex flex-column align-items-end gap-1">
+                        <partial name="_PriorityBadge" model="t.Priority" />
+                        <partial name="_WorkOrderBadge" model="t.Status" />
+                    </div>
+                </div>
+            </a>
+        }
+        @if (active.Count == 0)
+        {
+            <div class="text-center text-muted small py-4">
+                <i class="bi bi-check2-circle fs-4 d-block mb-2" style="color:var(--sf-green)"></i>
+                Açık görev yok. Her şey tamam.
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    @* Uygunluk anahtarı değişince formu gönderir. Satır içi onchange yerine burada:
+       CSP script-src nonce'lu olduğu için satır içi olay işleyicileri çalışmaz (Map Phase 5). *@
+    <script nonce="@Context.GetCspNonce()">
+        document.getElementById('availToggle')?.addEventListener('change', function () {
+            this.closest('form').submit();
+        });
+    </script>
+}

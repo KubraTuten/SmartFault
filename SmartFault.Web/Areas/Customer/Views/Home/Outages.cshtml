@@ -1,0 +1,99 @@
+@using SmartFault.Web.Models.ViewModels.Customer
+@model CustomerOutagesVm
+@{
+    ViewData["Title"] = "Planlı Kesintiler";
+    ViewData["Active"] = "outages";
+}
+
+<h1 class="h4 fw-bold" style="color:var(--sf-navy-800)">Planlı Kesintiler</h1>
+<p class="text-muted small">Elektrik temininizi etkileyebilecek planlı bakım çalışmaları.</p>
+
+@{
+    var outageError = TempData["OutageError"] as string;
+}
+
+@if (outageError is not null)
+{
+    <div class="alert alert-danger small">@outageError</div>
+}
+
+@* Veri alınamadıysa "planlı kesinti yok" gösterilmez — bu, gerçekte aktif bir
+   kesinti varken müşteriye yanlışlıkla güven verirdi (bkz. HomeController.Outages). *@
+@if (Model.IsEmpty && outageError is null)
+{
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-calendar-check fs-1 text-muted"></i>
+            <h2 class="h6 fw-bold mt-3" style="color:var(--sf-navy-800)">Planlı kesinti yok</h2>
+            <p class="text-muted small mb-0">Şu anda planlanmış bir bakım çalışması yok.</p>
+        </div>
+    </div>
+}
+
+@* Tek bir kesinti kartı. Yalnızca müşteriye açık alanlar gösterilir —
+   iç not ve ekip bilgisi bu sayfaya hiç gelmez. *@
+@{
+    void OutageCard(OutageApiModel o, string iconBg, string iconColor, string icon, bool muted, string? overlay)
+    {
+        <div class="card mb-2 @(muted ? "opacity-75" : "")">
+            <div class="card-body d-flex flex-wrap align-items-center gap-3">
+                <span class="d-inline-flex align-items-center justify-content-center rounded flex-shrink-0"
+                      style="width:2.75rem;height:2.75rem;background:@iconBg;color:@iconColor">
+                    <i class="bi @icon fs-5"></i>
+                </span>
+                <div class="flex-grow-1" style="min-width:12rem">
+                    <div class="fw-semibold small" style="color:var(--sf-navy-800)">
+                        @o.Area
+                    </div>
+                    <div class="text-muted @(overlay is null ? "" : "text-decoration-line-through")" style="font-size:.75rem">
+                        @o.PublicDescription
+                    </div>
+                    @if (overlay is not null)
+                    {
+                        <div class="small fw-semibold mt-1" style="color:var(--sf-red)">@overlay</div>
+                    }
+                </div>
+                <div class="small text-nowrap">
+                    <div class="fw-medium">@o.StartsOn.ToString("dd.MM.yyyy")</div>
+                    <div class="text-muted" style="font-size:.75rem">@o.StartsOn.ToString("HH:mm") – @o.EndsOn.ToString("HH:mm")</div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@if (Model.Active.Count > 0)
+{
+    <div class="text-uppercase-label mt-4 mb-2">Şu anda aktif</div>
+    @foreach (var o in Model.Active)
+    {
+        OutageCard(o, "#eff6ff", "#1d4ed8", "bi-lightning-charge", false, null);
+    }
+}
+
+@if (Model.Upcoming.Count > 0)
+{
+    <div class="text-uppercase-label mt-4 mb-2">Yaklaşan</div>
+    @foreach (var o in Model.Upcoming)
+    {
+        OutageCard(o, "#eef4fb", "var(--sf-navy-700)", "bi-calendar-event", false, null);
+    }
+}
+
+@if (Model.Cancelled.Count > 0)
+{
+    <div class="text-uppercase-label mt-4 mb-2">İptal edilen</div>
+    @foreach (var o in Model.Cancelled)
+    {
+        OutageCard(o, "#fef2f2", "#b91c1c", "bi-x-circle", true, "İptal edildi — bu kesinti artık gerçekleşmeyecek.");
+    }
+}
+
+@if (Model.Completed.Count > 0)
+{
+    <div class="text-uppercase-label mt-4 mb-2">Yakın zamanda tamamlanan</div>
+    @foreach (var o in Model.Completed)
+    {
+        OutageCard(o, "#f0fdf4", "#15803d", "bi-check2-circle", true, null);
+    }
+}

@@ -1,0 +1,406 @@
+@model TaskDetailVm
+@section Head {
+    @* Leaflet — konum kartındaki harita (Map Phase 4). *@
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <script src="~/lib/leaflet/leaflet.js"></script>
+}
+@{
+    ViewData["Title"] = "Görev";
+    ViewData["Active"] = "tasks";
+    ViewData["Breadcrumbs"] = new List<Crumb> { new("Görevlerim", Url.Action("Index")), new(Model.Order.Id) };
+    var wo = Model.Order;
+    var fault = Model.Fault;
+    // Yol tarifi: gerçek koordinat varsa "lat,lng" (kesin konum), yoksa adres metni.
+    var navQuery = (fault.Latitude is double navLat && fault.Longitude is double navLng)
+        ? System.FormattableString.Invariant($"{navLat},{navLng}")
+        : wo.Location;
+    // DÜZELTİLDİ: eskiden listede "On Site" adımı vardı ama hiçbir
+    // WorkOrderStatus ona karşılık gelmiyordu — 3. nokta hiç dolmuyordu.
+    string[] Steps = { "Kabul Edildi", "Yolda", "Devam Ediyor", "Tamamlandı" };
+    // Beklemedeki iş, duraklamadan önceki adımında gösterilir.
+    var timelineStatus = wo.Status == WorkOrderStatus.OnHold ? (wo.PreHoldStatus ?? WorkOrderStatus.Accepted) : wo.Status;
+    var idx = timelineStatus switch {
+        WorkOrderStatus.Accepted => 0, WorkOrderStatus.TeamOnTheWay => 1,
+        WorkOrderStatus.InProgress => 2, WorkOrderStatus.Completed => 3, _ => 0 };
+}
+
+@if (TempData["TaskError"] is string taskErr)
+{
+    <div class="alert alert-danger small">@taskErr</div>
+}
+
+@if (wo.Status == WorkOrderStatus.OnHold)
+{
+    <div class="alert alert-warning small">
+        <i class="bi bi-pause-circle me-1"></i>
+        <strong>Beklemede — @(wo.HoldReason?.Label() ?? "sebep kaydedilmedi").</strong>
+        @if (wo.OnHoldSince is DateTime since)
+        {
+            <span> @since.ToString("d MMM · HH:mm") tarihinden beri bekliyor (@(((int)(DateTime.Now - since).TotalHours) is var h && h < 24 ? $"{Math.Max(h, 0)} sa" : $"{(int)(DateTime.Now - since).TotalDays} gün")).</span>
+        }
+        @if (!string.IsNullOrWhiteSpace(wo.HoldNote))
+        {
+            <div class="mt-1 fst-italic">@wo.HoldNote</div>
+        }
+    </div>
+}
+
+@if (wo.Status == WorkOrderStatus.Rejected)
+{
+    <div class="alert alert-danger small">
+        <i class="bi bi-x-circle me-1"></i>
+        <strong>Reddedildi@(wo.RejectedOn is DateTime rj ? $" ({rj:d MMM · HH:mm})" : "") — @(wo.RejectionReason?.Label() ?? "sebep kaydedilmedi").</strong>
+        @if (!string.IsNullOrWhiteSpace(wo.RejectionNote))
+        {
+            <div class="mt-1 fst-italic">@wo.RejectionNote</div>
+        }
+        <div class="mt-1">Sevkiyat bilgilendirildi ve bu işi yeniden atayacak.</div>
+    </div>
+}
+
+@if (!Model.IsPrimary)
+{
+    <div class="alert alert-info small">
+        <i class="bi bi-people me-1"></i>
+        Ekibiniz bu işe <strong>destek</strong> veriyor. Not ve malzeme ekleyebilirsiniz;
+        işi sorumlu ekip (@wo.Team) kabul eder ve tamamlar.
+    </div>
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">@wo.Id</h1>
+        <p class="text-muted small mb-0">@fault.CategoryName · arıza @fault.Id</p>
+    </div>
+    <div class="d-flex gap-2"><partial name="_PriorityBadge" model="wo.Priority" /><partial name="_WorkOrderBadge" model="wo.Status" /></div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        @* Arıza fotoğrafı + konum *@
+        <div class="card mb-3">
+            @{ var photo = fault.Photos.FirstOrDefault(); }
+            @if (photo != null)
+            {
+                <img src="@Url.Action("Get", "FaultPhotos", new { area = "", id = photo.Id })" class="card-img-top" style="height:14rem;object-fit:cover" alt="@fault.CategoryName">
+            }
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6"><div class="text-uppercase-label">Öncelik</div><partial name="_PriorityBadge" model="wo.Priority" /></div>
+                    <div class="col-6"><div class="text-uppercase-label">Termin</div><div class="small fw-semibold">@wo.DueOn.ToString("d MMM · HH:mm")</div></div>
+                    <div class="col-12"><div class="text-uppercase-label">Konum</div><div class="small">@wo.Location</div>
+                        <a class="btn btn-outline-secondary btn-sm mt-2" href="https://maps.google.com/?q=@Uri.EscapeDataString(navQuery)" target="_blank"><i class="bi bi-geo-alt me-1"></i>Yol Tarifi</a></div>
+                    <div class="col-12"><div class="text-uppercase-label">Müşteri Bildirimi</div><p class="small text-secondary mb-0">@fault.Description</p></div>
+                </div>
+            </div>
+        </div>
+
+        @* Kısaltılmış yapay zeka sınıflandırma özeti (saha ekibi için salt okunur) *@
+        @if (fault.Ai is not null)
+        {
+            <div class="card mb-3" style="border-left:3px solid #7c3aed">
+                <div class="card-body d-flex align-items-start gap-3">
+                    <span class="rounded d-flex align-items-center justify-content-center flex-shrink-0" style="width:2.4rem;height:2.4rem;background:#f5f3ff;color:#6d28d9"><i class="bi bi-robot"></i></span>
+                    <div class="flex-grow-1">
+                        <div class="text-uppercase-label">Yapay Zeka Sınıflandırması</div>
+                        <div class="fw-semibold small">@fault.Ai.PredictedCategory
+                            <span class="badge rounded-pill ms-1" style="background:#f5f3ff;color:#6d28d9">%@fault.Ai.Confidence güven</span></div>
+                        <div class="text-muted mt-1" style="font-size:.72rem">Önerilen öncelik: @fault.Ai.SuggestedPriority · sevkiyat tarafından onaylandı</div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        @* Konum haritası *@
+        <div class="card">
+            <div class="card-header"><div class="card-title">Konum</div></div>
+            <div class="card-body">
+                @{ ViewData["MapHeight"] = "220px"; }
+                <partial name="_MapCard" model="@(new List<Fault>{ fault.ToDisplayFault() })" />
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        @* İlerleme *@
+        <div class="card mb-3">
+            <div class="card-header"><div class="card-title">Görev İlerlemesi</div></div>
+            <div class="card-body"><partial name="_Timeline" model="@(new TimelineVm(Steps, idx, "Çalışırken durumunuzu güncelleyin"))" /></div>
+        </div>
+
+        @* Ana saha işlemleri — sadece mevcut duruma ve ekibin ROLÜNE uygun
+           butonlar görünür. Destek ekibi işi kabul/red/tamamlama yapamaz. *@
+        <div class="card mb-3">
+            <div class="card-header"><div class="card-title">Durumu Güncelle</div></div>
+            <div class="card-body d-grid gap-2">
+                @if (!Model.IsPrimary)
+                {
+                    <div class="text-center text-muted small py-2">
+                        <i class="bi bi-people me-1"></i>Destek ekip — durumu sorumlu ekip yönetir.
+                    </div>
+                }
+                else if (wo.Status == WorkOrderStatus.Assigned)
+                {
+                    <form asp-action="Accept" asp-route-id="@wo.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check2 me-1"></i>Görevi Kabul Et</button>
+                    </form>
+                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectTask">
+                        <i class="bi bi-x-lg me-1"></i>Görevi Reddet
+                    </button>
+                }
+                else if (wo.Status == WorkOrderStatus.Accepted)
+                {
+                    <form asp-action="AdvanceStatus" asp-route-id="@wo.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-info text-white w-100"><i class="bi bi-truck me-1"></i>Yola Çık</button>
+                    </form>
+                    <button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#holdTask">
+                        <i class="bi bi-pause-circle me-1"></i>Beklemeye Al
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectTask">
+                        Görevi Reddet
+                    </button>
+                }
+                else if (wo.Status == WorkOrderStatus.TeamOnTheWay)
+                {
+                    <form asp-action="AdvanceStatus" asp-route-id="@wo.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-info text-white w-100"><i class="bi bi-tools me-1"></i>İşe Başla</button>
+                    </form>
+                    <button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#holdTask">
+                        <i class="bi bi-pause-circle me-1"></i>Beklemeye Al
+                    </button>
+                }
+                else if (wo.Status == WorkOrderStatus.InProgress)
+                {
+                    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#completeTask">
+                        <i class="bi bi-flag me-1"></i>Görevi Tamamla
+                    </button>
+                    <button type="button" class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#holdTask">
+                        <i class="bi bi-pause-circle me-1"></i>Beklemeye Al
+                    </button>
+                }
+                else if (wo.Status == WorkOrderStatus.OnHold)
+                {
+                    <form asp-action="Resume" asp-route-id="@wo.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-play-circle me-1"></i>İşe Devam Et
+                        </button>
+                    </form>
+                    <div class="form-text text-center">
+                        Şuradan devam eder: @((wo.PreHoldStatus ?? WorkOrderStatus.Accepted).Label()).
+                    </div>
+                }
+                else if (wo.Status == WorkOrderStatus.Completed)
+                {
+                    <div class="text-center text-success small py-2">
+                        <i class="bi bi-check2-circle me-1"></i>Bu görev tamamlandı.
+                    </div>
+                }
+                else if (wo.Status == WorkOrderStatus.Rejected)
+                {
+                    <div class="text-center text-muted small py-2">
+                        <i class="bi bi-slash-circle me-1"></i>Bu görevi reddettiniz — sevkiyat yeniden atayacak.
+                    </div>
+                }
+                else if (wo.Status == WorkOrderStatus.Cancelled)
+                {
+                    <div class="text-center text-danger small py-2">
+                        <i class="bi bi-x-circle me-1"></i>Bu iş emri sevkiyat tarafından iptal edildi.
+                    </div>
+                }
+            </div>
+        </div>
+
+        @* Bu işte çalışan ekipler — birden fazla ekip aynı işte olabilir. *@
+        @if (Model.ActiveAssignments.Count > 0)
+        {
+            <div class="card mb-3">
+                <div class="card-header"><div class="card-title">Bu İşteki Ekipler</div></div>
+                <ul class="list-group list-group-flush">
+                    @foreach (var a in Model.ActiveAssignments)
+                    {
+                        <li class="list-group-item d-flex align-items-center justify-content-between small">
+                            <span class="fw-semibold">@a.Team</span>
+                            <span class="badge-status @(a.Role == AssignmentRole.Primary ? "st-assigned" : "st-reviewed")">@a.Role.Label()</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+        @* Gerekli malzemeler *@
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="card-title">Gerekli Malzemeler</div>
+                <button type="button" class="btn btn-sm btn-outline-secondary border-0" data-bs-toggle="modal" data-bs-target="#addMaterial"><i class="bi bi-plus-lg"></i></button>
+            </div>
+            <ul class="list-group list-group-flush">
+                @foreach (var m in wo.Materials)
+                {
+                    <li class="list-group-item d-flex align-items-center gap-2 small">
+                        <input class="form-check-input m-0" type="checkbox">@m
+                    </li>
+                }
+            </ul>
+        </div>
+
+        @* Notlar ve fotoğraflar *@
+        <div class="card">
+            <div class="card-header"><div class="card-title">Saha Notları ve Fotoğraflar</div></div>
+            <div class="card-body">
+                @if (!string.IsNullOrWhiteSpace(wo.Notes))
+                {
+                    <div class="text-uppercase-label mb-1">Sevk talimatları</div>
+                    <p class="bg-light rounded p-2 small text-secondary">@wo.Notes</p>
+                }
+
+                @if (Model.Notes.Count > 0)
+                {
+                    <div class="text-uppercase-label mb-1">Günlük</div>
+                    <ul class="list-unstyled mb-3">
+                        @foreach (var n in Model.Notes)
+                        {
+                            <li class="border-bottom pb-2 mb-2">
+                                <div class="small">@n.Body</div>
+                                <div class="text-muted" style="font-size:.7rem">
+                                    @n.AuthorName@(string.IsNullOrEmpty(n.Team) ? "" : $" · {n.Team}") · @n.CreatedOn.ToString("d MMM · HH:mm")
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                <form asp-action="SaveNote" asp-route-id="@wo.Id" method="post">
+                    @Html.AntiForgeryToken()
+                    <textarea name="note" class="form-control form-control-sm mb-2" rows="2" placeholder="Sahadan bir not ekleyin..."></textarea>
+                    <label class="sf-dropzone d-block text-center py-3 mb-2" for="fieldPhotos">
+                        <i class="bi bi-camera fs-5 d-block mb-1"></i><span class="small text-muted">Sahadan fotoğraf ekle</span>
+                        <input id="fieldPhotos" type="file" accept="image/*" capture="environment" multiple hidden>
+                    </label>
+                    <button type="submit" class="btn btn-outline-secondary btn-sm w-100">Güncellemeyi Kaydet</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="completeTask" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="AdvanceStatus" asp-route-id="@wo.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-semibold">Görevi tamamla</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body text-muted small">
+                    Bu görevi tamamlandı olarak işaretlemek istiyor musunuz? Notların ve kullanılan malzemelerin kaydedildiğinden emin olun. Operasyon ve müşteri bilgilendirilecek.
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-success btn-sm">Görevi Tamamla</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@* ===== DECLINE (reject) — sebep ve açıklama zorunlu ===== *@
+<div class="modal fade" id="rejectTask" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="Reject" asp-route-id="@wo.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-semibold">Bu görevi reddet</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body d-grid gap-2">
+                    <p class="text-muted small mb-0">
+                        İş, yeniden atanmak üzere sevkiyata geri döner. Yalnızca ekibiniz işi
+                        alamıyorsa veya almamalıysa reddedin.
+                    </p>
+                    <div>
+                        <label class="text-uppercase-label">Sebep</label>
+                        <select name="reason" class="form-select" required>
+                            @foreach (var r in Enum.GetValues<WorkOrderRejectionReason>())
+                            {
+                                <option value="@r">@r.Label()</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-uppercase-label">Açıklama</label>
+                        <textarea name="note" class="form-control" rows="2" required
+                                  placeholder="Bu işi yeniden atayabilmesi için sevkiyatın bilmesi gerekenleri yazın."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-danger btn-sm">Görevi Reddet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@* ===== PUT ON HOLD — sebep zorunlu, not isteğe bağlı ===== *@
+<div class="modal fade" id="holdTask" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="Hold" asp-route-id="@wo.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-semibold">Bu görevi beklemeye al</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body d-grid gap-2">
+                    <p class="text-muted small mb-0">
+                        İş sizde kalır ve istediğiniz zaman devam edebilirsiniz. Müşteriye işin
+                        beklediği ve aşağıdaki sebep gösterilir.
+                    </p>
+                    <div>
+                        <label class="text-uppercase-label">Neden bekliyorsunuz?</label>
+                        <select name="reason" class="form-select" required>
+                            @foreach (var r in Enum.GetValues<WorkOrderHoldReason>())
+                            {
+                                <option value="@r">@r.Label()</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-uppercase-label">Not (isteğe bağlı, dahili)</label>
+                        <textarea name="note" class="form-control" rows="2"
+                                  placeholder="Sevkiyat için ayrıntılar — müşteriye gösterilmez."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-warning btn-sm">Beklemeye Al</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addMaterial" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="AddMaterial" asp-route-id="@wo.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h5 class="modal-title fs-6 fw-semibold">Malzeme ekle</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <input name="material" class="form-control" placeholder="örn. Sigorta" />
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Ekle</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

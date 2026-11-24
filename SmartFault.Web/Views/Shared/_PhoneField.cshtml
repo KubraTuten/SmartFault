@@ -1,0 +1,28 @@
+@using SmartFault.Web.Helpers
+@model SmartFault.Web.Models.ViewModels.Shared.PhoneFieldVm
+
+@* Ortak telefon alanı: ülke kodu seçici + ulusal numara kutusu.
+   İki alan post eder (CountryName + NumberName); backend PhoneNumber.TryNormalize
+   ile normalize eder. İstemci tarafı (site.js) rakam-dışı girişi anlık temizler. *@
+<label class="form-label text-uppercase-label">
+    @Model.Label@if (Model.Required) { <text> </text><span class="text-danger">*</span> }
+</label>
+<div class="input-group sf-phone-field">
+    <select name="@Model.CountryName" class="form-select sf-phone-cc" style="max-width:8.5rem" aria-label="Ülke kodu">
+        @foreach (var c in PhoneNumber.Countries)
+        {
+            <option value="@c.DialCode" selected="@(c.DialCode == Model.DialCode)">@c.DialCode · @c.Name</option>
+        }
+    </select>
+    <input type="tel" name="@Model.NumberName" class="form-control sf-phone-num"
+           inputmode="numeric" autocomplete="tel-national" maxlength="20"
+           pattern="[0-9\s\-()+]*" placeholder="5XX XXX XX XX"
+           value="@Model.Number" required="@Model.Required" />
+</div>
+@* DÜZELTİLDİ: bu metin eskiden yalnızca "5XX" örneği veriyordu ama sunucu ilk haneyi
+   hiç kontrol etmiyordu — söylenen ile uygulanan kural birbirini tutmuyordu. Metin
+   artık PhoneNumber.TryNormalize'ın fiilen uyguladığı kuralı anlatıyor. *@
+<div class="form-text">
+    Türkiye için 10 haneli numarayı girin — cep <span class="font-monospace">5XX XXX XX XX</span>,
+    sabit hat <span class="font-monospace">2XX / 3XX / 4XX XXX XX XX</span>.
+</div>

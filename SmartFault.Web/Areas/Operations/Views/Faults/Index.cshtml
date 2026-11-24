@@ -1,0 +1,212 @@
+@model FaultListVm
+@{
+    ViewData["Title"] = "Arıza Yönetimi";
+    ViewData["Active"] = "faults";
+    var allCategories = ViewBag.AllCategories as List<CategoryApiModel> ?? new();
+    var allTeams = ViewBag.AllTeams as List<TeamApiModel> ?? new();
+    // Details'e giderken aktif filtreler + sayfa numarası da taşınıyor,
+    // böylece Details'teki "Arıza Kayıtlarına Dön" gerçekten geldiği yere dönüyor.
+    var currentUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Arıza Kayıtları</h1>
+        <p class="text-muted small mb-0">Şebeke genelinde @Model.Total arıza bildirimi</p>
+    </div>
+</div>
+
+@if (TempData["FaultSuccess"] is string faultOk)
+{
+    <div class="alert alert-success small">@faultOk</div>
+}
+@if (TempData["FaultError"] is string faultErr)
+{
+    <div class="alert alert-danger small">@faultErr</div>
+}
+
+<div class="card">
+    <div class="card-body border-bottom">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="text-uppercase-label">Kategori</label>
+                <select name="category" class="form-select form-select-sm" asp-items="@(new SelectList(Model.Categories, Model.Category))"><option value="">Tümü</option></select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="text-uppercase-label">Öncelik</label>
+                <select name="priority" class="form-select form-select-sm">
+                    <option value="">Tümü</option>
+                    @foreach (var p in Enum.GetValues<Priority>())
+                    {
+                        <option value="@p">@p.Label()</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="text-uppercase-label">Durum</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Tümü</option>
+                    @foreach (var s in Enum.GetValues<FaultStatus>())
+                    {
+                        <option value="@s">@s.Label()</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-funnel me-1"></i>Filtrele</button>
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Temizle</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr><th>Arıza No</th><th>Tarih</th><th>Kategori</th><th>Konum</th><th>Öncelik</th><th>Durum</th><th>Atanan Ekip</th><th class="text-center">Puan</th><th>Yapay Zeka Sınıflandırması</th><th class="text-end">İşlemler</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var f in Model.Faults)
+                {
+                    <tr>
+                        <td><a class="cell-id text-decoration-none" asp-action="Details" asp-route-id="@f.Id" asp-route-returnUrl="@currentUrl">@f.Id</a></td>
+                        <td class="text-muted small text-nowrap">@f.ReportedOn.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td class="fw-medium small">@f.CategoryName</td>
+                        <td class="text-muted small">@f.Address</td>
+                        <td><partial name="_PriorityBadge" model="f.Priority" /></td>
+                        <td><partial name="_StatusBadge" model="f.Status" /></td>
+                        <td class="small">@(f.AssignedTeam == "Unassigned" ? Html.Raw("<span class='text-muted fst-italic'>Atanmamış</span>") : (object)f.AssignedTeam)</td>
+                        @* Müşteri puanı — puanlanmamışsa boş bırakılıyor, sahte yıldız yok *@
+                        <td class="text-center text-nowrap">
+                            @if (f.Rating is int rating)
+                            {
+                                <span class="text-warning" title="@(f.RatingComment ?? "Yorum yok")">
+                                    <i class="bi bi-star-fill" style="font-size:.72rem"></i>
+                                    <span class="fw-semibold text-body" style="font-size:.78rem">@rating</span>
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                        <td>
+                            @if (f.Ai is not null)
+                            {
+                                <span class="badge rounded-pill" style="background:#f5f3ff;color:#6d28d9"><i class="bi bi-robot me-1"></i>@f.Ai.PredictedCategory · %@f.Ai.Confidence</span>
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a class="btn btn-sm btn-outline-secondary border-0" title="Görüntüle" asp-action="Details" asp-route-id="@f.Id" asp-route-returnUrl="@currentUrl"><i class="bi bi-eye"></i></a>
+                            <button type="button" class="btn btn-sm btn-outline-secondary border-0" title="Düzenle"
+                                    data-bs-toggle="modal" data-bs-target="#editFault-@f.Id"><i class="bi bi-pencil"></i></button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary border-0" title="Ekip ata"
+                                    data-bs-toggle="modal" data-bs-target="#assignTeam-@f.Id"><i class="bi bi-person-plus"></i></button>
+                            <a class="btn btn-sm btn-outline-secondary border-0" title="İş emri oluştur"
+                               asp-area="Operations" asp-controller="WorkOrders" asp-action="Create" asp-route-faultId="@f.Id"><i class="bi bi-clipboard-plus"></i></a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <partial name="_Pagination" model="@(new PaginationVm(Model.Page, Model.TotalPages, "Index", "Faults"))" />
+</div>
+
+@foreach (var f in Model.Faults)
+{
+    @* ===== ASSIGN TEAM modal ===== *@
+    <div class="modal fade" id="assignTeam-@f.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="AssignTeam" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@f.Id" />
+                    <input type="hidden" name="returnUrl" value="@currentUrl" />
+                    <div class="modal-header">
+                        <h5 class="modal-title fs-6 fw-semibold">Ekip Ata — @f.Id</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="text-uppercase-label">Ekip</label>
+                        <select name="teamId" class="form-select" required>
+                            <option value="">Ekip seçin</option>
+                            @foreach (var t in allTeams)
+                            {
+                                <option value="@t.Id" selected="@(t.Name == f.AssignedTeam)">@t.Name</option>
+                            }
+                        </select>
+                        <div class="form-text">Şu an: @(f.AssignedTeam == "Unassigned" ? "Atanmamış" : f.AssignedTeam)</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Ata</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @* ===== EDIT modal ===== *@
+    <div class="modal fade" id="editFault-@f.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="Edit" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" value="@f.Id" />
+                    <input type="hidden" name="returnUrl" value="@currentUrl" />
+                    <div class="modal-header">
+                        <h5 class="modal-title fs-6 fw-semibold">Arıza Düzenle — @f.Id</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    <div class="modal-body d-grid gap-2">
+                        <div>
+                            <label class="text-uppercase-label">Kategori</label>
+                            <select name="categoryId" class="form-select">
+                                <option value="">Kategorisiz</option>
+                                @foreach (var c in allCategories)
+                                {
+                                    <option value="@c.Id" selected="@(c.Id == f.CategoryId)">@c.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-uppercase-label">Öncelik</label>
+                            <select name="priority" class="form-select">
+                                @foreach (var p in Enum.GetValues<Priority>())
+                                {
+                                    <option value="@p" selected="@(p == f.Priority)">@p.Label()</option>
+                                }
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-uppercase-label">Adres</label>
+                            <input name="address" class="form-control" value="@f.Address" required />
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="text-uppercase-label">Enlem</label>
+                                <input name="latitude" type="number" step="any" class="form-control"
+                                       value="@(f.Latitude?.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                                       placeholder="isteğe bağlı" />
+                            </div>
+                            <div class="col-6">
+                                <label class="text-uppercase-label">Boylam</label>
+                                <input name="longitude" type="number" step="any" class="form-control"
+                                       value="@(f.Longitude?.ToString(System.Globalization.CultureInfo.InvariantCulture))"
+                                       placeholder="isteğe bağlı" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-uppercase-label">Açıklama</label>
+                            <textarea name="description" class="form-control" rows="3" required>@f.Description</textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Değişiklikleri Kaydet</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}

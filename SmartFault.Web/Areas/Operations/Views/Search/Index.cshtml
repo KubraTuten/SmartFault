@@ -1,0 +1,115 @@
+@model SearchResultsVm
+@{
+    ViewData["Title"] = "Arama Sonuçları";
+    var q = Model.Query;
+}
+
+<div class="mb-3">
+    <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Arama Sonuçları</h1>
+    <p class="text-muted small mb-0">
+        @if (string.IsNullOrWhiteSpace(q))
+        {
+            <text>Yukarıdaki çubuğa bir arama terimi girin.</text>
+        }
+        else
+        {
+            <text>&ldquo;@q&rdquo; için @Model.TotalCount sonuç</text>
+        }
+    </p>
+</div>
+
+@* Faz 9 / Adım 4: sonuçlar artık SmartFault.Api üzerinden — API'ye ulaşılamazsa
+   "sonuç yok" ile "veri alınamadı" karıştırılmasın diye bir banner gösterilir
+   (bkz. Faz 5 analizi, "yanlış güven" riski — Logs Adım 2'deki AYNI gerekçe). *@
+@if (TempData["SearchError"] is string err)
+{
+    <div class="alert alert-danger small">@err</div>
+}
+
+@if (string.IsNullOrWhiteSpace(q) || !Model.HasResults)
+{
+    <div class="card">
+        <div class="card-body text-center py-5 text-muted">
+            Sonuç bulunamadı.
+        </div>
+    </div>
+}
+else
+{
+    @if (Model.Faults.Count > 0)
+    {
+        <div class="card mb-3">
+            <div class="card-header"><div class="card-title">Arızalar (@Model.Faults.Count)</div></div>
+            <div class="list-group list-group-flush">
+                @foreach (var f in Model.Faults)
+                {
+                    <a class="list-group-item list-group-item-action" asp-controller="Faults" asp-action="Details" asp-route-id="@f.Id">
+                        <div class="cell-id">@f.Id</div>
+                        <div class="small">@f.CategoryName · @f.Address</div>
+                    </a>
+                }
+            </div>
+        </div>
+    }
+
+    @if (Model.WorkOrders.Count > 0)
+    {
+        <div class="card mb-3">
+            <div class="card-header"><div class="card-title">İş Emirleri (@Model.WorkOrders.Count)</div></div>
+            <div class="list-group list-group-flush">
+                @foreach (var w in Model.WorkOrders)
+                {
+                    <a class="list-group-item list-group-item-action" asp-controller="WorkOrders" asp-action="Index" asp-route-id="@w.Id">
+                        <div class="cell-id">@w.Id</div>
+                        <div class="small">@w.Team · @w.Location</div>
+                    </a>
+                }
+            </div>
+        </div>
+    }
+
+    @* YENİ: personel ve ekipler. İkisi de "Ekipler ve Personel" ekranına götürüyor —
+       arama, var olmayan bir detay sayfası uydurmuyor. *@
+    @if (Model.Employees.Count > 0)
+    {
+        <div class="card mb-3">
+            <div class="card-header"><div class="card-title">Saha Personeli (@Model.Employees.Count)</div></div>
+            <div class="list-group list-group-flush">
+                @foreach (var e in Model.Employees)
+                {
+                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-3"
+                       asp-controller="Teams" asp-action="Index">
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="fw-semibold small">@e.Name</div>
+                            <div class="text-muted" style="font-size:.72rem">
+                                @(string.IsNullOrWhiteSpace(e.RoleTitle) ? "Saha personeli" : e.RoleTitle)
+                                @if (e.Team != null)
+                                {
+                                    <text> · @e.Team</text>
+                                }
+                            </div>
+                        </div>
+                        <span class="badge-status @e.Status.Css()">@e.Status.Label()</span>
+                    </a>
+                }
+            </div>
+        </div>
+    }
+
+    @if (Model.Teams.Count > 0)
+    {
+        <div class="card">
+            <div class="card-header"><div class="card-title">Ekipler (@Model.Teams.Count)</div></div>
+            <div class="list-group list-group-flush">
+                @foreach (var t in Model.Teams)
+                {
+                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-3"
+                       asp-controller="Teams" asp-action="Index">
+                        <i class="bi bi-people text-muted"></i>
+                        <div class="fw-semibold small flex-grow-1">@t.Name</div>
+                    </a>
+                }
+            </div>
+        </div>
+    }
+}

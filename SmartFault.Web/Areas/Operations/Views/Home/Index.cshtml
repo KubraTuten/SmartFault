@@ -1,0 +1,137 @@
+@model OpsDashboardVm
+@{
+    ViewData["Title"] = "Kontrol Paneli";
+    ViewData["Active"] = "dashboard";
+    ViewData["MapDetailsBase"] = "/Operations/Faults/Details/";
+}
+
+@section Head {
+    <link rel="stylesheet" href="~/lib/leaflet/leaflet.css" />
+    <script src="~/lib/leaflet/leaflet.js"></script>
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+    <div>
+        <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">Operasyon Kontrol Paneli</h1>
+        <p class="text-muted small mb-0">Şebeke geneli arıza görünümü · Merkezi Kontrol Odası · Canlı</p>
+    </div>
+    <div class="d-flex gap-2">
+        @* Panelin özet görünümünü (KPI + 7 günlük trend + kategori) CSV olarak indirir. *@
+        <a class="btn btn-outline-secondary btn-sm" asp-action="ExportCsv"
+           title="Kontrol panelinin özetini CSV olarak indir">
+            <i class="bi bi-download me-1"></i>Dışa Aktar
+        </a>
+        <a class="btn btn-primary btn-sm" asp-controller="Faults" asp-action="Index"><i class="bi bi-lightning-charge me-1"></i>Arıza Kayıtları</a>
+    </div>
+</div>
+
+@*  Figma'dan kalan sabit ve gerçeği yansıtmayan trend değerleri kaldırıldı.*@
+<div class="row g-3">
+    <div class="col-6 col-lg"><partial name="_StatCard" model="@(new StatCardVm("Toplam Arıza", Model.TotalFaults.ToString("N0"), "", "bi-lightning-charge", "#163356"))" /></div>
+    <div class="col-6 col-lg"><partial name="_StatCard" model="@(new StatCardVm("Açık Arıza", Model.OpenFaults.ToString(), "canlı", "bi-exclamation-triangle", "#2b6cb0"))" /></div>
+    <div class="col-6 col-lg"><partial name="_StatCard" model="@(new StatCardVm("Kritik", Model.CriticalFaults.ToString(), "dikkat", "bi-fire", "#c81e1e"))" /></div>
+    <div class="col-6 col-lg"><partial name="_StatCard" model="@(new StatCardVm("Devam Eden", Model.InProgress.ToString(), "canlı", "bi-activity", "#7c3aed"))" /></div>
+    <div class="col-6 col-lg"><partial name="_StatCard" model="@(new StatCardVm("Ort. Çözüm", Model.AvgResolution, "", "bi-clock-history", "#15803d"))" /></div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header"><div class="card-title">Arıza İstatistikleri</div><div class="card-subtitle">Bildirilen ve çözülen · son 7 gün</div></div>
+            <div class="card-body"><canvas id="trendChart" height="110"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header"><div class="card-title">Kategorilere Göre Arızalar</div></div>
+            <div class="card-body d-flex align-items-center justify-content-center"><canvas id="catChart" height="200"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div><div class="card-title">Son Arıza Bildirimleri</div><div class="card-subtitle">En son gelenler</div></div>
+                <a class="small fw-semibold text-decoration-none" asp-controller="Faults" asp-action="Index">Tümünü gör</a>
+            </div>
+            <div class="list-group list-group-flush">
+                @foreach (var f in Model.RecentFaults)
+                {
+                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-3" asp-controller="Faults" asp-action="Details" asp-route-id="@f.Id">
+                        <span class="cell-id">@f.Id</span>
+                        <div class="flex-grow-1 min-w-0"><div class="fw-medium small">@f.CategoryName</div><div class="text-muted text-truncate" style="font-size:.75rem">@f.Address · @f.ReportedOn.ToString("HH:mm")</div></div>
+                        <partial name="_PriorityBadge" model="f.Priority" />
+                        <partial name="_StatusBadge" model="f.Status" />
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="card-title">Arıza Konumları</div>
+                <a class="small fw-semibold text-decoration-none" asp-controller="Home" asp-action="Map">Haritayı aç</a>
+            </div>
+            <div class="card-body">
+                @{ ViewData["MapHeight"] = "240px"; }
+                <partial name="_MapCard" model="Model.MapFaults.Select(f => f.ToDisplayFault()).ToList()" />
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-title">Aktif İş Emirleri</div>
+        <a class="small fw-semibold text-decoration-none" asp-controller="WorkOrders" asp-action="Index">Yönet</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>İş Emri</th><th>Arıza</th><th>Ekip</th><th>Öncelik</th><th>Termin</th><th>Durum</th></tr></thead>
+            <tbody>
+                @foreach (var w in Model.ActiveWorkOrders)
+                {
+                    <tr>
+                        <td class="cell-id">@w.Id</td>
+                        <td class="cell-id">@w.FaultId</td>
+                        <td>@w.Team</td>
+                        <td><partial name="_PriorityBadge" model="w.Priority" /></td>
+                        <td class="text-muted small">@w.DueOn.ToString("HH:mm")</td>
+                        <td><partial name="_WorkOrderBadge" model="w.Status" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script nonce="@Context.GetCspNonce()">
+        // Bu iki chart artık hard-coded dizi değil, controller'ın
+        // ReportService üzerinden gerçek Faults tablosundan hesapladığı verileri kullanıyor.
+        const gridColor = "#eef1f6";
+        new Chart(document.getElementById("trendChart"), {
+            type: "line",
+            data: {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.TrendLabels)),
+                datasets: [
+                    { label: "Bildirilen", data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.TrendReported)), borderColor: "#2b6cb0", backgroundColor: "rgba(43,108,176,.12)", fill: true, tension: .35 },
+                    { label: "Çözülen", data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.TrendResolved)), borderColor: "#15803d", backgroundColor: "rgba(21,128,61,.10)", fill: true, tension: .35 }
+                ]
+            },
+            options: { plugins:{legend:{position:"bottom"}}, scales:{ y:{grid:{color:gridColor},beginAtZero:true,ticks:{precision:0}}, x:{grid:{display:false}} } }
+        });
+        new Chart(document.getElementById("catChart"), {
+            type: "doughnut",
+            data: {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.CategoryLabels)),
+                datasets: [{ data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.CategoryCounts)), backgroundColor: ["#163356","#2b6cb0","#4a8fd6","#ea580c","#15803d","#7c3aed","#ca8a04","#64748b"] }]
+            },
+            options: { plugins:{legend:{position:"bottom",labels:{boxWidth:10,font:{size:10}}}}, cutout:"58%" }
+        });
+    </script>
+}

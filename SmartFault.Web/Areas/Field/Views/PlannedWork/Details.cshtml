@@ -1,0 +1,105 @@
+@using SmartFault.Web.Models.ViewModels.Field
+@using SmartFault.Web.Services
+@model PlannedWorkVm
+@{
+    ViewData["Title"] = "Planlı İş";
+    ViewData["Active"] = "plannedwork";
+    ViewData["Breadcrumbs"] = new List<Crumb> { new("Planlı İşler", Url.Action("Index")), new(Model.Assignment.OutageId) };
+    var o = Model.Assignment;
+
+    (string Text, string Css) badge = Model.Bucket switch
+    {
+        OutageBucket.Active => ("Şu anda aktif", "st-inprogress"),
+        OutageBucket.Upcoming => ("Yaklaşan", "st-reviewed"),
+        OutageBucket.Completed => ("Geçmiş", "st-completed"),
+        _ => ("İptal Edildi", "st-cancelled")
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">@o.OutageId</h1>
+        <p class="text-muted small mb-0">Planlı kesinti · @o.Area</p>
+    </div>
+    <span class="badge-status @badge.Css">@badge.Text</span>
+</div>
+
+@if (TempData["PlannedWorkSuccess"] is string ok)
+{
+    <div class="alert alert-success small">@ok</div>
+}
+
+@if (o.Status == OutageStatus.Cancelled)
+{
+    <div class="alert alert-danger small">
+        <i class="bi bi-x-circle me-1"></i>
+        Bu kesinti iptal edildi@(o.CancelledOn is null ? "" : $" ({o.CancelledOn:dd.MM.yyyy HH:mm})"). Sahaya gitmeyin.
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header"><div class="card-title">Kesinti Detayları</div></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6"><div class="text-uppercase-label">Durum</div>
+                        <span class="badge-status @o.Status.Css()">@o.Status.Label()</span></div>
+                    <div class="col-12"><div class="text-uppercase-label">Bölge</div>
+                        <div class="small">@o.Area</div></div>
+                    <div class="col-6"><div class="text-uppercase-label">Başlangıç</div>
+                        <div class="small fw-semibold">@o.StartsOn.ToString("d MMM · HH:mm")</div></div>
+                    <div class="col-6"><div class="text-uppercase-label">Bitiş</div>
+                        <div class="small fw-semibold">@o.EndsOn.ToString("d MMM · HH:mm")</div></div>
+                    <div class="col-12"><div class="text-uppercase-label">Açıklama</div>
+                        <p class="small text-secondary mb-0">@o.PublicDescription</p></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">Ekibinizin Görevi</div>
+                <div class="card-subtitle">@Model.Assignment.Team</div>
+            </div>
+            <div class="card-body">
+                <div class="text-uppercase-label">Atandı</div>
+                <div class="small mb-3">@Model.Assignment.AssignedOn.ToString("dd.MM.yyyy HH:mm")</div>
+
+                @if (Model.IsDone)
+                {
+                    <div class="text-center text-success small py-2">
+                        <i class="bi bi-check2-circle me-1"></i>
+                        @Model.Assignment.EndedOn?.ToString("dd.MM.yyyy HH:mm") tarihinde tamamlandı işaretlendi
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(Model.Assignment.EndNote))
+                    {
+                        <p class="bg-light rounded p-2 small text-secondary mb-0">@Model.Assignment.EndNote</p>
+                    }
+                }
+                else if (o.Status == OutageStatus.Cancelled)
+                {
+                    <div class="text-center text-muted small py-2">
+                        <i class="bi bi-slash-circle me-1"></i>Bu kesinti iptal edildi — işlem gerekmez.
+                    </div>
+                }
+                else
+                {
+                    <form asp-action="MarkDone" asp-route-id="@o.OutageId" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="assignmentId" value="@Model.Assignment.AssignmentId" />
+                        <label class="text-uppercase-label">Kapanış notu (isteğe bağlı)</label>
+                        <textarea name="note" class="form-control form-control-sm mb-2" rows="2"
+                                  placeholder="Ekibinizin sahada yaptıkları..."></textarea>
+                        <button type="submit" class="btn btn-success w-100 btn-sm">
+                            <i class="bi bi-check2 me-1"></i>İşimizi Tamamlandı İşaretle
+                        </button>
+                    </form>
+                    <div class="form-text">Bu yalnızca ekibinizin görevini kapatır. Kesintiyi Operasyon kapatır.</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

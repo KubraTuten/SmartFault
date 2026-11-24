@@ -1,0 +1,44 @@
+# .NET build çıktıları — yeniden üretilebilir, commit edilmez.
+bin/
+obj/
+publish/
+TestResults/
+*.nupkg
+
+# Kişisel editör ayarları
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.rsuser
+
+# Uygulama logları. Kural kök klasöre bağlı: Windows'ta büyük/küçük harf
+# duyarsız eşleşme yüzünden genel bir "logs/" kuralı Areas/Operations/Views/Logs
+# klasörünü de yok sayıyordu.
+/SmartFault.Web/logs/
+*.log
+
+# Arıza fotoğrafları wwwroot dışında, yetkili FaultPhotosController üzerinden
+# sunuluyor. Gerçek kullanıcı yüklemeleri asla commit edilmez.
+storage/
+
+# Veritabanı dosyaları ve yedekleri
+*.mdf
+*.ldf
+*.bak
+*.bacpac
+
+# Sertifika ve anahtar dosyaları
+*.pfx
+*.pem
+*.key
+*.p12
+
+# Ortam değişkeni dosyaları ve curl test çıktıları
+.env*
+*cookies*.txt
+
+# Geçici dosyalar
+*.tmp
+*~

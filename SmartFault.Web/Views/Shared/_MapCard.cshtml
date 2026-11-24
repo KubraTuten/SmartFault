@@ -1,0 +1,77 @@
+@using System.Text.Json
+@model List<Fault>
+@{
+    // Gerçek Leaflet + OpenStreetMap haritası (Map Phase 4a).
+    // Sadece Latitude/Longitude'u dolu olan arızalar haritada gösterilir;
+    // koordinatı olmayanlar sahte konuma yerleştirilmez — çağıran sayfa onları
+    // yan listesinde göstermeye devam eder.
+    var height = ViewData["MapHeight"] as string ?? "300px";
+    var detailsBase = ViewData["MapDetailsBase"] as string;   // ör. "/Operations/Faults/Details/"
+    var mapId = "sfmap-" + Guid.NewGuid().ToString("N")[..8];
+
+    string Color(Priority p) => p switch
+    {
+        Priority.Critical => "#dc2626",
+        Priority.High => "#f97316",
+        Priority.Medium => "#eab308",
+        _ => "#3b82f6",
+    };
+
+    var points = Model
+        .Where(f => f.Latitude.HasValue && f.Longitude.HasValue)
+        .Select(f => new
+        {
+            id = f.Id,
+            lat = f.Latitude!.Value,
+            lng = f.Longitude!.Value,
+            color = Color(f.Priority),
+            label = (f.Category?.Name ?? "Kategorisiz") + " · " + f.Address,
+            url = detailsBase == null ? null : detailsBase + f.Id
+        })
+        .ToList();
+
+    var pointsJson = JsonSerializer.Serialize(points);
+}
+<div class="sf-map" style="height:@height" id="@mapId"></div>
+@if (points.Count == 0)
+{
+    <p class="text-muted small mt-2 mb-0"><i class="bi bi-geo-alt me-1"></i>Bu arızaların hiçbirinin henüz harita koordinatı yok.</p>
+}
+<script nonce="@Context.GetCspNonce()">
+(function () {
+    var points = @Html.Raw(pointsJson);
+    function init() {
+        var el = document.getElementById('@mapId');
+        if (!el || !window.L) return;
+
+        var map = L.map(el, { scrollWheelZoom: false });
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        if (points.length) {
+            var coords = [];
+            points.forEach(function (p) {
+                var popup = '<strong>' + p.id + '</strong><br>' + escapeHtml(p.label);
+                if (p.url) { popup += '<br><a href="' + p.url + '">Detaylar</a>'; }
+                L.circleMarker([p.lat, p.lng], {
+                    radius: 8, color: '#fff', weight: 2, fillColor: p.color, fillOpacity: 1
+                }).bindPopup(popup).addTo(map);
+                coords.push([p.lat, p.lng]);
+            });
+            map.fitBounds(coords, { padding: [30, 30], maxZoom: 15 });
+        } else {
+            // Kahramanmaraş bölgesi — gerçek arızaların bulunduğu yer.
+            map.setView([37.5753, 36.9228], 10);
+        }
+        setTimeout(function () { map.invalidateSize(); }, 200);
+    }
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    if (window.L) { init(); } else { window.addEventListener('load', init); }
+})();
+</script>

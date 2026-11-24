@@ -1,0 +1,165 @@
+@model WorkOrder
+@using SmartFault.Web.Models
+@using SmartFault.Web.Models.Enums
+
+@{
+    ViewData["Title"] = "Yeni İş Emri";
+
+    var faults = ViewBag.Faults as List<EligibleFaultApiModel> ?? new List<EligibleFaultApiModel>();
+    var employees = ViewBag.Employees as List<EmployeeApiModel> ?? new List<EmployeeApiModel>();
+}
+
+<div class="mb-3">
+    <h1 class="h4 fw-bold mb-0" style="color:var(--sf-navy-800)">
+        Yeni İş Emri
+    </h1>
+
+    <p class="text-muted small mb-0">
+        Bir saha iş emri oluşturun ve atayın
+    </p>
+</div>
+
+<div class="card">
+    <div class="card-body">
+
+        <form asp-action="Create" method="post">
+
+            @Html.AntiForgeryToken()
+
+            <div asp-validation-summary="ModelOnly"
+                 class="text-danger small mb-3">
+            </div>
+
+            <div class="row g-3">
+
+                <!-- FAULT -->
+                <div class="col-md-6">
+
+                    <label class="text-uppercase-label">
+                        Arıza
+                    </label>
+
+                    <select asp-for="FaultId"
+                            class="form-select">
+
+                        <option value="">
+                            Arıza Seçin
+                        </option>
+
+                        @foreach (var fault in faults)
+                        {
+                            <option value="@fault.Id">
+                                @fault.Id · @(fault.CategoryName ?? "Kategorisiz") · @fault.Address
+                            </option>
+                        }
+
+                    </select>
+
+                    <span asp-validation-for="FaultId"
+                          class="text-danger small">
+                    </span>
+                    <div class="form-text">Yalnızca aktif veya tamamlanmış bir iş emri olmayan arızalar uygundur.</div>
+
+                </div>
+
+
+                <!-- EMPLOYEE -->
+                <div class="col-md-6">
+
+                    <label class="text-uppercase-label">
+                        Personel
+                    </label>
+
+                    <select asp-for="EmployeeId"
+                            class="form-select">
+
+                        <option value="">
+                            Personel Seçin
+                        </option>
+
+                        @foreach (var employee in employees)
+                        {
+                            <option value="@employee.Id">
+                                @employee.Name - @employee.TeamName
+                            </option>
+                        }
+
+                    </select>
+
+                    <span asp-validation-for="EmployeeId"
+                          class="text-danger small">
+                    </span>
+
+                </div>
+
+
+                <!-- DUE DATE -->
+                <div class="col-md-6">
+
+                    <label class="text-uppercase-label">
+                        Son Tarih
+                    </label>
+
+                    <input asp-for="DueOn"
+                           type="datetime-local"
+                           class="form-control" />
+
+                    <span asp-validation-for="DueOn"
+                          class="text-danger small">
+                    </span>
+
+                </div>
+
+
+                <!-- NOTES -->
+                <div class="col-md-6">
+
+                    <label class="text-uppercase-label">
+                        Notlar <span class="text-muted text-lowercase fw-normal">(isteğe bağlı)</span>
+                    </label>
+
+                    <textarea asp-for="Notes"
+                              class="form-control"
+                              rows="3"
+                              placeholder="Saha ekibi için sevk talimatları…"></textarea>
+
+                    <span asp-validation-for="Notes"
+                          class="text-danger small">
+                    </span>
+
+                </div>
+
+            </div>
+
+
+            <!-- BUTTONS -->
+
+            <div class="d-flex gap-2 border-top pt-3 mt-4">
+
+                <button type="submit"
+                        class="btn btn-primary btn-sm">
+
+                    <i class="bi bi-check2 me-1"></i>
+
+                    İş Emri Oluştur
+
+                </button>
+
+                <a asp-action="Index"
+                   class="btn btn-outline-secondary btn-sm">
+
+                    İptal
+
+                </a>
+
+            </div>
+
+        </form>
+
+    </div>
+</div>
+
+@section Scripts
+{
+    <partial name="_ValidationScriptsPartial" />
+}

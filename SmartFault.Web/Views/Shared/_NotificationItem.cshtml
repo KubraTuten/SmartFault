@@ -1,0 +1,31 @@
+@model NotificationApiModel
+@{
+    var (icon, color) = Model.Kind switch
+    {
+        "critical" => ("bi-exclamation-triangle-fill", "#c81e1e"),
+        "warning" => ("bi-exclamation-circle-fill", "#ea580c"),
+        "success" => ("bi-check-circle-fill", "#15803d"),
+        "ai" => ("bi-robot", "#6d28d9"),
+        _ => ("bi-bell-fill", "#2b6cb0"),
+    };
+
+    // DEĞİŞTİ: Sabit "TimeAgo" string'i yerine CreatedAt'ten hesaplanan gerçek bağıl zaman.
+    var span = DateTime.Now - Model.CreatedAt;
+    var timeAgo = span switch
+    {
+        { TotalMinutes: < 1 } => "az önce",
+        { TotalMinutes: < 60 } => $"{(int)span.TotalMinutes} dk önce",
+        { TotalHours: < 24 } => $"{(int)span.TotalHours} sa önce",
+        { TotalDays: < 7 } => $"{(int)span.TotalDays} gün önce",
+        _ => Model.CreatedAt.ToString("dd.MM.yyyy")
+    };
+}
+<a class="sf-notif @(Model.Read ? "" : "unread") text-decoration-none text-reset" style="cursor:pointer"
+   asp-area="" asp-controller="Account" asp-action="OpenNotification" asp-route-id="@Model.Id">
+    <span class="sf-notif-icon" style="background:@(color)1f;color:@color"><i class="bi @icon"></i></span>
+    <div class="flex-grow-1 min-w-0">
+        <div class="fw-semibold small">@Model.Title</div>
+        <div class="text-muted small">@Model.Body</div>
+        <div class="text-muted" style="font-size:.68rem">@timeAgo</div>
+    </div>
+</a>

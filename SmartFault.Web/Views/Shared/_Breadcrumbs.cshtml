@@ -1,0 +1,17 @@
+@model List<Crumb>
+<nav aria-label="Sayfa yolu" class="mb-3">
+    <ol class="breadcrumb mb-0 small">
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            var c = Model[i];
+            if (i == Model.Count - 1 || string.IsNullOrEmpty(c.Url))
+            {
+                <li class="breadcrumb-item active" aria-current="page">@c.Text</li>
+            }
+            else
+            {
+                <li class="breadcrumb-item"><a href="@c.Url" class="text-decoration-none">@c.Text</a></li>
+            }
+        }
+    </ol>
+</nav>

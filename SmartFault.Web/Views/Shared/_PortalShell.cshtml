@@ -1,0 +1,141 @@
+@{
+    // Used ONLY by Customer and Field areas (top-nav shell, matches Figma PortalShell).
+    // Operations keeps the sidebar shell in _Layout.cshtml.
+    var portal = (ViewData["Portal"] as string) ?? "Customer";
+    var sub = portal == "Field" ? "Saha Portalı" : "Müşteri Portalı";
+    var accent = portal == "Field" ? "#0f2440" : "#163356";
+    var userName = User.Identity?.Name ?? "Misafir";
+    var userRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
+    var active = (ViewData["Active"] as string) ?? "";
+    var breadcrumbs = ViewData["Breadcrumbs"] as List<Crumb>;
+    string Initials(string n) => string.Concat(n.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => p[0]));
+
+    // (key, controller, action, label, icon)
+    var nav = portal == "Field"
+        ? new (string, string, string, string, string)[]
+        {
+            ("dashboard","Home","Index","Kontrol Paneli","bi-house"),
+            ("tasks","Tasks","Index","Görevlerim","bi-clipboard-check"),
+            ("plannedwork","PlannedWork","Index","Planlı İşler","bi-calendar-event"),
+            ("map","Home","Map","Harita","bi-geo-alt"),
+            ("completed","Tasks","Completed","Tamamlanan","bi-check2-circle"),
+            ("notifications","Home","Notifications","Bildirimler","bi-bell"),
+            ("profile","Home","Profile","Profil","bi-person"),
+        }
+        : new (string, string, string, string, string)[]
+        {
+            ("home","Home","Index","Ana Sayfa","bi-house"),
+            ("report","Faults","Report","Arıza Bildir","bi-plus-circle"),
+            ("myfaults","Faults","Index","Arızalarım","bi-file-earmark-text"),
+            ("notifications","Home","Notifications","Bildirimler","bi-bell"),
+            ("outages","Home","Outages","Planlı Kesintiler","bi-calendar-event"),
+            ("profile","Home","Profile","Profil","bi-person"),
+        };
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · SmartFault</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @* Sayfaya özel <head> içeriği (ör. Leaflet CSS/JS report formu ve harita sayfalarında). *@
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body style="background:var(--sf-bg)">
+
+    @* ---------- Top navigation bar (Customer & Field only) ---------- *@
+    <header class="sticky-top bg-white border-bottom" style="z-index:1030">
+        <div class="container-xxl d-flex align-items-center gap-3" style="height:64px">
+            <div class="d-flex align-items-center gap-2">
+                <span class="sf-brand-mark" style="width:2.25rem;height:2.25rem;background:@accent">
+                    <i class="bi bi-lightning-charge-fill"></i>
+                </span>
+                <div class="lh-1">
+                    <div class="fw-bold" style="font-size:.85rem;color:var(--sf-navy-800)">SmartFault</div>
+                    <div class="text-uppercase text-muted" style="font-size:.62rem;letter-spacing:.08em">@sub</div>
+                </div>
+            </div>
+
+            <nav class="d-none d-lg-flex align-items-center gap-1 ms-3">
+                @foreach (var item in nav)
+                {
+                    <a class="btn btn-sm border-0 d-flex align-items-center gap-1 @(active == item.Item1 ? "fw-semibold" : "text-secondary")"
+                       style="@(active == item.Item1 ? "background:#eef4fb;color:var(--sf-navy-700)" : "")"
+                       asp-area="@portal" asp-controller="@item.Item2" asp-action="@item.Item3">
+                        <i class="bi @item.Item5"></i>@item.Item4
+                    </a>
+                }
+            </nav>
+
+            <div class="ms-auto d-flex align-items-center gap-2">
+                @await Component.InvokeAsync("NotificationDropdown", new { portal })
+
+                <div class="dropdown d-none d-sm-block">
+                    <button class="btn btn-sm d-flex align-items-center gap-2 border-0" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="sf-avatar" style="background:@accent">@Initials(userName)</span>
+                        <span class="text-start lh-1">
+                            <span class="d-block fw-semibold" style="font-size:.85rem">@userName</span>
+                            <span class="d-block text-muted" style="font-size:.72rem">@userRole</span>
+                        </span>
+                        <i class="bi bi-chevron-down text-muted small"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow">
+                        <li class="px-3 py-2 border-bottom">
+                            <div class="fw-semibold small">@userName</div>
+                            <div class="text-muted" style="font-size:.75rem">@userRole</div>
+                        </li>
+                        <li><a class="dropdown-item" asp-area="@portal" asp-controller="Home" asp-action="Profile"><i class="bi bi-person me-2"></i>Profilim</a></li>
+                        <li><a class="dropdown-item" asp-area="" asp-controller="Account" asp-action="ChangePassword"><i class="bi bi-key me-2"></i>Şifre Değiştir</a></li>
+                        <li>
+                            <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="px-3">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="dropdown-item text-danger px-0 border-0 bg-transparent"><i class="bi bi-box-arrow-right me-2"></i>Çıkış Yap</button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+
+                <button class="btn btn-sm border-0 d-lg-none" data-bs-toggle="collapse" data-bs-target="#sfTopNavMobile" aria-label="Menüyü aç/kapat">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+            </div>
+        </div>
+
+        @* ---------- Mobile nav (collapses under the bar on small screens) ---------- *@
+        <div class="collapse d-lg-none border-top" id="sfTopNavMobile">
+            <nav class="d-flex flex-column p-2">
+                @foreach (var item in nav)
+                {
+                    <a class="btn btn-sm text-start border-0 d-flex align-items-center gap-2 @(active == item.Item1 ? "fw-semibold" : "text-secondary")"
+                       style="@(active == item.Item1 ? "background:#eef4fb;color:var(--sf-navy-700)" : "")"
+                       asp-area="@portal" asp-controller="@item.Item2" asp-action="@item.Item3">
+                        <i class="bi @item.Item5"></i>@item.Item4
+                    </a>
+                }
+                <a class="btn btn-sm text-start border-0 d-flex align-items-center gap-2 text-secondary"
+                   asp-area="" asp-controller="Account" asp-action="ChangePassword">
+                    <i class="bi bi-key"></i>Şifre Değiştir
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    @* ---------- Page content ---------- *@
+    <main class="container-xxl p-4">
+        @if (breadcrumbs is not null)
+        {
+            <partial name="_Breadcrumbs" model="breadcrumbs" />
+        }
+        @RenderBody()
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

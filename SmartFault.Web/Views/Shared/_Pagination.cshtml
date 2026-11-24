@@ -1,0 +1,54 @@
+@model PaginationVm
+@{
+    // DÜZELTİLDİ: Bu partial eskiden sayfa bağlantılarına SADECE `page` değerini
+    // koyuyordu (asp-route-page). ASP.NET Core'un anchor tag helper'ı ortamdaki
+    // ROUTE değerlerini (area/controller/action) otomatik taşır ama QUERY STRING
+    // değerlerini TAŞIMAZ. Fault Register'daki category/priority/status
+    // gibi filtreler query string'de olduğu için, kullanıcı filtreleyip 2. sayfaya
+    // geçtiğinde filtreler sessizce kayboluyor ve FİLTRESİZ 2. sayfa geliyordu.
+    //
+    // Artık mevcut query string olduğu gibi korunuyor, sadece `page` değiştiriliyor.
+    // Çözüm bilerek burada, tek bir paylaşılan partial'da: Faults, Logs, Users,
+    // Teams, WorkOrders ve Field/Completed sayfalarının hepsi aynı anda düzeliyor
+    // ve HİÇBİR çağrı yerinin değişmesi gerekmiyor.
+    var preserved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    foreach (var entry in Context.Request.Query)
+    {
+        if (!string.Equals(entry.Key, "page", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrEmpty(entry.Value))
+        {
+            preserved[entry.Key] = entry.Value.ToString();
+        }
+    }
+
+    Dictionary<string, string> LinkTo(int targetPage)
+    {
+        var values = new Dictionary<string, string>(preserved, StringComparer.OrdinalIgnoreCase)
+        {
+            ["page"] = targetPage.ToString()
+        };
+        return values;
+    }
+}
+@if (Model.TotalPages > 1)
+{
+    <nav class="d-flex justify-content-center p-3" aria-label="Sayfalama">
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                <a class="page-link" asp-controller="@Model.Controller" asp-action="@Model.Action"
+                   asp-all-route-data="LinkTo(Model.Page - 1)">Önceki</a>
+            </li>
+            @for (var p = 1; p <= Model.TotalPages; p++)
+            {
+                <li class="page-item @(p == Model.Page ? "active" : "")">
+                    <a class="page-link" asp-controller="@Model.Controller" asp-action="@Model.Action"
+                       asp-all-route-data="LinkTo(p)">@p</a>
+                </li>
+            }
+            <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                <a class="page-link" asp-controller="@Model.Controller" asp-action="@Model.Action"
+                   asp-all-route-data="LinkTo(Model.Page + 1)">Sonraki</a>
+            </li>
+        </ul>
+    </nav>
+}
