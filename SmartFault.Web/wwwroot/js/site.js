@@ -45,7 +45,7 @@
         const note = document.createElement("div");
         note.className = "form-text text-danger sf-pw-note";
         note.style.display = "none";
-        note.textContent = "Passwords do not match.";
+        note.textContent = "Şifreler eşleşmiyor.";
         confirmField.insertAdjacentElement("afterend", note);
 
         function mismatch() {

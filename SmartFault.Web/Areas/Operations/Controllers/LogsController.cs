@@ -70,16 +70,16 @@ public class LogsController : Controller
         }
 
         var csv = new StringBuilder();
-        csv.AppendLine("Timestamp,User,Action,Module,IpAddress,Result");
+        csv.AppendLine("Zaman,Kullanıcı,İşlem,Modül,IP Adresi,Sonuç");
 
         foreach (var l in logs)
         {
             csv.Append(Csv.Cell(l.Timestamp.ToString("yyyy-MM-dd HH:mm:ss"))).Append(',')
-               .Append(Csv.Cell(l.UserName ?? "Guest / unknown")).Append(',')
+               .Append(Csv.Cell(l.UserName ?? "Misafir / bilinmiyor")).Append(',')
                .Append(Csv.Cell(l.Action)).Append(',')
                .Append(Csv.Cell(l.Module)).Append(',')
                .Append(Csv.Cell(l.IpAddress)).Append(',')
-               .Append(Csv.Cell(l.Success ? "Success" : "Failure"))
+               .Append(Csv.Cell(l.Success ? "Başarılı" : "Başarısız"))
                .AppendLine();
         }
 

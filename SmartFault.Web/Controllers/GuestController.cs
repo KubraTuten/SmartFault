@@ -38,7 +38,7 @@ public class GuestController : Controller
         {
             // API'ye ulaşılamadı. Kategori zorunlu olduğu için form gönderilemez; nedeni kullanıcıya söylenir.
             ModelState.AddModelError(string.Empty,
-                "Kategori listesi su anda alinamadi. Lutfen birazdan tekrar deneyin.");
+                "Kategori listesi şu anda alınamadı. Lütfen birazdan tekrar deneyin.");
         }
         else
         {
@@ -60,7 +60,7 @@ public class GuestController : Controller
         {
             // API'siz devam edilse arıza kategorisiz kaydedilirdi; eksik veri üretmek yerine işlem durur.
             ModelState.AddModelError(string.Empty,
-                "Kategori listesi su anda alinamadi, bildiriminiz kaydedilemedi. Lutfen birazdan tekrar deneyin.");
+                "Kategori listesi şu anda alınamadı, bildiriminiz kaydedilemedi. Lütfen birazdan tekrar deneyin.");
             return View(vm);
         }
 
@@ -69,7 +69,7 @@ public class GuestController : Controller
         // Misafir kullanıcının bildirimi sonradan takip edebilmesi için telefon zorunludur.
         if (string.IsNullOrWhiteSpace(vm.ContactPhone))
         {
-            ModelState.AddModelError(nameof(vm.ContactPhone), "Phone number is required so you can track your report later.");
+            ModelState.AddModelError(nameof(vm.ContactPhone), "Bildiriminizi sonradan takip edebilmeniz için telefon numarası zorunludur.");
         }
 
         // Telefon E.164'e normalize edilir; geçersiz veya aşırı uzun değer reddedilir.

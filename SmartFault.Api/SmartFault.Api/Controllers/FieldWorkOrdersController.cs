@@ -510,7 +510,7 @@ public class FieldWorkOrdersController : ControllerBase
         if (wo.Status == WorkOrderStatus.Completed)
         {
             await _assignments.EndAllActiveAsync(wo.Id, AssignmentEndReason.WorkOrderCompleted,
-                "Work order completed.", saveChanges: false);
+                "İş emri tamamlandı.", saveChanges: false);
         }
 
         await _workload.RecalculateAsync(employee.Id);

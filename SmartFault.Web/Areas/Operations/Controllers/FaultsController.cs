@@ -45,7 +45,7 @@ public class FaultsController : Controller
 
         if (apiCategories is null)
         {
-            TempData["FaultError"] = "Kategori listesi su anda alinamadi; kategori filtresi ve duzenleme kutulari bos gorunecek.";
+            TempData["FaultError"] = "Kategori listesi şu anda alınamadı; kategori filtresi ve düzenleme kutuları boş görünecek.";
         }
 
         // Assign Team / Edit modalleri için ekip listesi (API zaten Name'e göre sıralıyor).
@@ -108,7 +108,7 @@ public class FaultsController : Controller
         var apiCategories = await _categoryApi.GetAllAsync(HttpContext.RequestAborted);
         if (apiCategories is null)
         {
-            TempData["FaultError"] = "Kategori listesi su anda alinamadi; duzenleme kutusu bos gorunecek.";
+            TempData["FaultError"] = "Kategori listesi şu anda alınamadı; düzenleme kutusu boş görünecek.";
         }
 
         ViewBag.AllCategories = (apiCategories ?? new List<CategoryApiModel>()).ToList();
@@ -117,7 +117,7 @@ public class FaultsController : Controller
         ViewBag.HasActiveWorkOrder = fault.HasActiveWorkOrder;
         var validReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
         ViewBag.ReturnUrl = validReturnUrl;
-        ViewBag.ReturnLabel = validReturnUrl == null ? "Fault Register" : (returnLabel ?? "Fault Register");
+        ViewBag.ReturnLabel = validReturnUrl == null ? "Arıza Kayıtları" : (returnLabel ?? "Arıza Kayıtları");
 
         return View(fault);
     }

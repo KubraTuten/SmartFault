@@ -268,7 +268,7 @@ public class OutagesController : ControllerBase
 
         if (request.Status == OutageStatus.Completed)
         {
-            await EndAllActiveAssignmentsAsync(outage.Id, "Outage completed.", HttpContext.RequestAborted);
+            await EndAllActiveAssignmentsAsync(outage.Id, "Kesinti tamamlandı.", HttpContext.RequestAborted);
         }
 
         await _context.SaveChangesAsync();
@@ -322,7 +322,7 @@ public class OutagesController : ControllerBase
         outage.CancelledOn = DateTime.Now;
         outage.CancellationReason = request.Reason.Trim();
 
-        await EndAllActiveAssignmentsAsync(outage.Id, "Outage cancelled.", HttpContext.RequestAborted);
+        await EndAllActiveAssignmentsAsync(outage.Id, "Kesinti iptal edildi.", HttpContext.RequestAborted);
         await _context.SaveChangesAsync();
 
         await _notifications.NotifyRoleAsync(Role.Customer, "outage", "Planlı kesinti iptal edildi",
@@ -451,7 +451,7 @@ public class OutagesController : ControllerBase
         }
 
         assignment.EndedOn = DateTime.Now;
-        assignment.EndNote = "Removed by Operations.";
+        assignment.EndNote = "Operasyon tarafından çıkarıldı.";
         await _context.SaveChangesAsync();
 
         foreach (var userId in await FieldUserIdsForTeamAsync(assignment.Team))

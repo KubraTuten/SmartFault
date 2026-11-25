@@ -54,9 +54,9 @@ var jwtKey = builder.Configuration["Jwt:Key"];
 if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)
 {
     throw new InvalidOperationException(
-        "Jwt:Key tanimli degil veya cok kisa (en az 32 bayt gerekir). " +
-        "Ayarlamak icin: dotnet user-secrets set \"Jwt:Key\" \"<rastgele-uzun-deger>\" " +
-        "veya Jwt__Key ortam degiskenini kullanin.");
+        "Jwt:Key tanımlı değil veya çok kısa (en az 32 bayt gerekir). " +
+        "Ayarlamak için: dotnet user-secrets set \"Jwt:Key\" \"<rastgele-uzun-deger>\" " +
+        "veya Jwt__Key ortam değişkenini kullanın.");
 }
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

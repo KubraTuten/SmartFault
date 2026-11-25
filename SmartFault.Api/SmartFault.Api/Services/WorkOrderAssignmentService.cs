@@ -39,12 +39,12 @@ public class WorkOrderAssignmentService : IWorkOrderAssignmentService
         var workOrder = await _context.WorkOrders.FirstOrDefaultAsync(w => w.Id == workOrderId, ct);
         if (workOrder == null)
         {
-            return AssignmentChangeResult.Fail("Work order not found.");
+            return AssignmentChangeResult.Fail("İş emri bulunamadı.");
         }
 
         if (IsClosed(workOrder.Status))
         {
-            return AssignmentChangeResult.Fail($"Work order {workOrder.Id} is closed — it can no longer be transferred.");
+            return AssignmentChangeResult.Fail($"{workOrder.Id} iş emri kapalı — artık başka ekibe devredilemez.");
         }
 
         var employee = await _context.Employees
@@ -52,7 +52,7 @@ public class WorkOrderAssignmentService : IWorkOrderAssignmentService
             .FirstOrDefaultAsync(e => e.Id == newEmployeeId, ct);
         if (employee == null)
         {
-            return AssignmentChangeResult.Fail("Selected employee was not found.");
+            return AssignmentChangeResult.Fail("Seçilen personel bulunamadı.");
         }
 
         var newTeam = employee.Team?.Name ?? "";
@@ -64,7 +64,7 @@ public class WorkOrderAssignmentService : IWorkOrderAssignmentService
 
         if (currentPrimary != null && currentPrimary.Team == newTeam && currentPrimary.EmployeeId == newEmployeeId)
         {
-            return AssignmentChangeResult.Fail($"{employee.Name} already owns this work order.");
+            return AssignmentChangeResult.Fail($"Bu iş emri zaten {employee.Name} üzerinde.");
         }
 
         // Devralan ekip destek olarak çalışıyorsa aynı ekip için iki aktif satır oluşmasın diye kapatılır.
@@ -77,7 +77,7 @@ public class WorkOrderAssignmentService : IWorkOrderAssignmentService
         {
             existingSupport.EndedOn = DateTime.Now;
             existingSupport.EndReason = AssignmentEndReason.Transferred;
-            existingSupport.EndNote = "Promoted to primary team.";
+            existingSupport.EndNote = "Ana ekip yapıldı.";
         }
 
         var previousEmployeeId = currentPrimary?.EmployeeId ?? workOrder.EmployeeId;
@@ -87,7 +87,7 @@ public class WorkOrderAssignmentService : IWorkOrderAssignmentService
             currentPrimary.EndedOn = DateTime.Now;
             currentPrimary.EndReason = AssignmentEndReason.Transferred;
             currentPrimary.EndNote = string.IsNullOrWhiteSpace(note)
-                ? $"Transferred to {newTeam}."
+                ? $"{newTeam} ekibine devredildi."
                 : note.Trim();
         }
 
@@ -125,7 +125,7 @@ public class WorkOrderAssignmentService : IWorkOrderAssignmentService
 
         await _context.SaveChangesAsync(ct);
 
-        return AssignmentChangeResult.Ok($"{workOrder.Id} transferred to {newTeam} ({employee.Name}). The new team must accept it.");
+        return AssignmentChangeResult.Ok($"{workOrder.Id}, {newTeam} ekibine devredildi ({employee.Name}). Yeni ekibin işi kabul etmesi gerekiyor.");
     }
 
     public async Task<AssignmentChangeResult> AddSupportingAsync(string workOrderId, int employeeId, CancellationToken ct = default)
@@ -133,12 +133,12 @@ public class WorkOrderAssignmentService : IWorkOrderAssignmentService
         var workOrder = await _context.WorkOrders.FirstOrDefaultAsync(w => w.Id == workOrderId, ct);
         if (workOrder == null)
         {
-            return AssignmentChangeResult.Fail("Work order not found.");
+            return AssignmentChangeResult.Fail("İş emri bulunamadı.");
         }
 
         if (IsClosed(workOrder.Status))
         {
-            return AssignmentChangeResult.Fail($"Work order {workOrder.Id} is closed — no supporting team can be added.");
+            return AssignmentChangeResult.Fail($"{workOrder.Id} iş emri kapalı — destek ekip eklenemez.");
         }
 
         var employee = await _context.Employees
@@ -146,7 +146,7 @@ public class WorkOrderAssignmentService : IWorkOrderAssignmentService
             .FirstOrDefaultAsync(e => e.Id == employeeId, ct);
         if (employee == null)
         {
-            return AssignmentChangeResult.Fail("Selected employee was not found.");
+            return AssignmentChangeResult.Fail("Seçilen personel bulunamadı.");
         }
 
         var team = employee.Team?.Name ?? "";
@@ -156,7 +156,7 @@ public class WorkOrderAssignmentService : IWorkOrderAssignmentService
             .AnyAsync(a => a.WorkOrderId == workOrderId && a.Team == team && a.EndedOn == null, ct);
         if (alreadyActive)
         {
-            return AssignmentChangeResult.Fail($"{team} is already working on {workOrder.Id}.");
+            return AssignmentChangeResult.Fail($"{team} zaten {workOrder.Id} üzerinde çalışıyor.");
         }
 
         _context.WorkOrderAssignments.Add(new WorkOrderAssignment
@@ -173,7 +173,7 @@ public class WorkOrderAssignmentService : IWorkOrderAssignmentService
 
         await _context.SaveChangesAsync(ct);
 
-        return AssignmentChangeResult.Ok($"{team} added as a supporting team on {workOrder.Id}.");
+        return AssignmentChangeResult.Ok($"{team}, {workOrder.Id} iş emrine destek ekip olarak eklendi.");
     }
 
     public async Task<AssignmentChangeResult> RemoveSupportingAsync(int assignmentId, CancellationToken ct = default)
@@ -183,25 +183,25 @@ public class WorkOrderAssignmentService : IWorkOrderAssignmentService
 
         if (assignment == null || assignment.EndedOn != null)
         {
-            return AssignmentChangeResult.Fail("That assignment is already closed.");
+            return AssignmentChangeResult.Fail("Bu atama zaten kapatılmış.");
         }
 
         // Primary atama buradan kapatılamaz — aksi halde iş emri sahipsiz kalırdı.
         if (assignment.Role == AssignmentRole.Primary)
         {
             return AssignmentChangeResult.Fail(
-                "The primary team cannot simply be removed — transfer the work order to another team instead.");
+                "Ana ekip doğrudan çıkarılamaz — bunun yerine iş emrini başka bir ekibe devredin.");
         }
 
         assignment.EndedOn = DateTime.Now;
         assignment.EndReason = AssignmentEndReason.Removed;
-        assignment.EndNote = "Removed by Operations.";
+        assignment.EndNote = "Operasyon tarafından çıkarıldı.";
 
         await _workload.RecalculateAsync(assignment.EmployeeId, ct);
 
         await _context.SaveChangesAsync(ct);
 
-        return AssignmentChangeResult.Ok($"{assignment.Team} removed from {assignment.WorkOrderId}.");
+        return AssignmentChangeResult.Ok($"{assignment.Team}, {assignment.WorkOrderId} iş emrinden çıkarıldı.");
     }
 
     public async Task<int> EndAllActiveAsync(string workOrderId, AssignmentEndReason reason, string? note,

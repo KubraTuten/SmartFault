@@ -11,5 +11,5 @@ public class ErrorVm
     // Hata sayfasındaki geri dön butonunun hedefi.
     // Oturum açıksa role göre, değilse Login sayfasına yönlendirilir.
     public string HomeUrl { get; set; } = "/Account/Login";
-    public string HomeLabel { get; set; } = "Back to Sign In";
+    public string HomeLabel { get; set; } = "Girişe Dön";
 }

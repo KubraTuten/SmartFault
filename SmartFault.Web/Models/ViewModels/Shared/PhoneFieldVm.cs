@@ -19,7 +19,7 @@ public class PhoneFieldVm
     // Önceden dolu ulusal numara (düzenleme formları için).
     public string? Number { get; set; }
 
-    public string Label { get; set; } = "Phone";
+    public string Label { get; set; } = "Telefon";
     public bool Required { get; set; } = true;
 
     // Kayıtlı E.164 değerinden ülke kodu + ulusal numarayı ayırıp doldurur.

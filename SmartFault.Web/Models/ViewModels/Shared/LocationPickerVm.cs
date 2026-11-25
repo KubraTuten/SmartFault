@@ -15,9 +15,9 @@ public class LocationPickerVm
     public double DefaultLng { get; set; } = 35.0;
     public int DefaultZoom { get; set; } = 5;
 
-    public string Label { get; set; } = "Pin the Location (optional)";
+    public string Label { get; set; } = "Konumu Haritada İşaretleyin (isteğe bağlı)";
     public string HelpText { get; set; } =
-        "Click the map or use “Use my location”. If you skip this, we’ll locate the fault from the address you typed.";
+        "Haritaya tıklayın ya da “Konumumu kullan” düğmesine basın. Bu adımı atlarsanız arızanın konumu yazdığınız adresten bulunur.";
 
     // Adres autocomplete'in bağlanacağı adres <input> id'si; null ise autocomplete çalışmaz.
     public string? AddressInputId { get; set; }

@@ -98,7 +98,7 @@ public class FaultsController : Controller
         {
             // Bu view'da model düzeyi hata özeti yok; mesaj Category alanına bağlanıyor.
             ModelState.AddModelError(nameof(ReportFaultVm.Category),
-                "Kategori listesi su anda alinamadi. Lutfen birazdan tekrar deneyin.");
+                "Kategori listesi şu anda alınamadı. Lütfen birazdan tekrar deneyin.");
         }
         else
         {
@@ -119,7 +119,7 @@ public class FaultsController : Controller
         {
             // Kategorisi çözülememiş arıza eksik veri demektir; kaydetmek yerine tekrar denenmesi istenir.
             ModelState.AddModelError(nameof(ReportFaultVm.Category),
-                "Kategori listesi su anda alinamadi, bildiriminiz kaydedilemedi. Lutfen birazdan tekrar deneyin.");
+                "Kategori listesi şu anda alınamadı, bildiriminiz kaydedilemedi. Lütfen birazdan tekrar deneyin.");
             return View(vm);
         }
 

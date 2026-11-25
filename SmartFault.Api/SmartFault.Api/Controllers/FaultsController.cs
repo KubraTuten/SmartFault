@@ -481,7 +481,7 @@ public class FaultsController : ControllerBase
             }
 
             var result = await _assignments.TransferPrimaryAsync(openOrder.Id, target.Id,
-                $"Reassigned from the fault register to {team.Name}.");
+                $"Arıza kayıtlarından {team.Name} ekibine yeniden atandı.");
 
             if (!result.Success)
             {

@@ -348,7 +348,7 @@ public class WorkOrdersController : ControllerBase
         if (wo.Status == WorkOrderStatus.Completed)
         {
             await _assignments.EndAllActiveAsync(wo.Id, AssignmentEndReason.WorkOrderCompleted,
-                "Work order completed.", saveChanges: false);
+                "İş emri tamamlandı.", saveChanges: false);
         }
 
         await _workload.RecalculateAsync(wo.EmployeeId);
@@ -390,7 +390,7 @@ public class WorkOrdersController : ControllerBase
 
         // İptal edilen iş emrinde hiçbir ekipte açık görev kalmaz; geçmiş korunur.
         await _assignments.EndAllActiveAsync(wo.Id, AssignmentEndReason.WorkOrderCancelled,
-            "Work order cancelled.", saveChanges: false);
+            "İş emri iptal edildi.", saveChanges: false);
 
         await _workload.RecalculateAsync(wo.EmployeeId);
         await _context.SaveChangesAsync();
