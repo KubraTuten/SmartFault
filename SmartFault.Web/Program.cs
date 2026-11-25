@@ -349,6 +349,15 @@ builder.Services.AddRateLimiter(options =>
             Window = TimeSpan.FromMinutes(15)
         }));
 
+    // E-posta doğrulama bağlantısını yeniden gönderme: aynı kaynaktan 15 dakikada en fazla 5 istek.
+    options.AddPolicy("email-confirmation", context => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: ClientKey(context),
+        factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromMinutes(15)
+        }));
+
     // Guest arıza bildirimi: aynı kaynaktan 10 dakikada en fazla 5 istek.
     options.AddPolicy("guest-report", context => RateLimitPartition.GetFixedWindowLimiter(
         partitionKey: ClientKey(context),
@@ -405,6 +414,10 @@ static string ClientKey(HttpContext context)
         : "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
 
 var app = builder.Build();
+
+// Hangi e-posta göndericinin seçildiği açılışta görünsün; sunucu/parola yazılmaz.
+app.Logger.LogInformation("E-posta gönderici: {EmailSender}",
+    emailOptions.IsConfigured ? nameof(SmtpEmailSender) : nameof(LogOnlyEmailSender));
 
 // Production'da Nginx'ten gelen gerçek IP ve HTTPS bilgisi işlenir.
 // Development ortamında forwarded header'lar kullanılmaz.

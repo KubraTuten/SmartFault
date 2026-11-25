@@ -5,5 +5,8 @@ namespace SmartFault.Api.Enums;
 public enum AccountTokenPurpose
 {
     Activation,
-    PasswordReset
+    PasswordReset,
+
+    // Müşteri kaydında e-posta doğrulaması (24 saat). Parola istemez; set-password'de kabul edilmez.
+    EmailConfirmation
 }

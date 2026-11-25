@@ -102,6 +102,7 @@ builder.Services.AddRateLimiter(options =>
     AddFixedWindowPolicy(options, "login", permitLimit: 20, window: TimeSpan.FromMinutes(5));
     AddFixedWindowPolicy(options, "register", permitLimit: 20, window: TimeSpan.FromMinutes(5));
     AddFixedWindowPolicy(options, "password-reset", permitLimit: 15, window: TimeSpan.FromMinutes(15));
+    AddFixedWindowPolicy(options, "email-confirmation", permitLimit: 5, window: TimeSpan.FromMinutes(15));
     AddFixedWindowPolicy(options, "guest-report", permitLimit: 5, window: TimeSpan.FromMinutes(10));
     AddFixedWindowPolicy(options, "guest-track", permitLimit: 20, window: TimeSpan.FromMinutes(5));
 

@@ -22,6 +22,9 @@ public class AccountTokenService : IAccountTokenService
     // Parola sıfırlama: kısa pencere, riski azaltır.
     private static readonly TimeSpan PasswordResetLifetime = TimeSpan.FromHours(1);
 
+    // Müşteri kaydı e-posta doğrulaması: yalnızca hesabı etkinleştirir, parola değiştirmez.
+    public static readonly TimeSpan EmailConfirmationLifetime = TimeSpan.FromHours(24);
+
     // Ham token: 256 bit rastgele, URL-güvenli base64 (dolgusuz).
     private const int TokenByteLength = 32;
 
@@ -47,9 +50,12 @@ public class AccountTokenService : IAccountTokenService
             Purpose = purpose,
             TokenHash = Hash(rawToken),
             CreatedOn = now,
-            ExpiresOn = now.Add(purpose == AccountTokenPurpose.Activation
-                ? ActivationLifetime
-                : PasswordResetLifetime)
+            ExpiresOn = now.Add(purpose switch
+            {
+                AccountTokenPurpose.Activation => ActivationLifetime,
+                AccountTokenPurpose.EmailConfirmation => EmailConfirmationLifetime,
+                _ => PasswordResetLifetime
+            })
         });
 
         await _context.SaveChangesAsync(ct);

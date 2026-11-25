@@ -24,6 +24,9 @@ public class AuthController : ControllerBase
     // Hesabın var olup olmadığını sızdırmamak için tüm başarısızlıklarda aynı mesaj.
     private const string GenericFailure = "E-posta veya şifre hatalı.";
 
+    // Login'in 403 yanıtında Web'in "E-postanızı doğrulayın" ekranını göstermesi için.
+    public const string EmailNotConfirmedCode = "email_not_confirmed";
+
     private readonly SmartFaultDbContext _context;
     private readonly ITokenService _tokens;
     private readonly IAuditService _audit;
@@ -63,6 +66,23 @@ public class AuthController : ControllerBase
         // Kilitli hesapta parola doğrulaması hiç yapılmaz.
         var passwordOk = user is not null && !lockedOut
             && PasswordHasher.Verify(request.Password ?? "", user.PasswordHash);
+
+        // E-postasını doğrulamamış self-servis müşteri. Yalnızca parola doğruysa söylenir,
+        // böylece bir adresin kayıtlı olup olmadığı bu yanıttan öğrenilemez.
+        if (user is not null && !lockedOut && passwordOk && IsAwaitingEmailConfirmation(user)
+            && request.Portal == nameof(Role.Customer))
+        {
+            await _audit.LogAsync(user.Id, "Login blocked: email not confirmed", "Auth", ClientIp, success: false);
+
+            var problem = new ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "E-posta doğrulanmadı",
+                Detail = "E-postanızı doğrulayın."
+            };
+            problem.Extensions["code"] = EmailNotConfirmedCode;
+            return StatusCode(StatusCodes.Status403Forbidden, problem);
+        }
 
         // Hesap yok / kilitli / parola yanlış / pasif / portal uyuşmuyor: hepsi aynı mesaj.
         if (user is null || lockedOut || !passwordOk || !user.Active
@@ -130,11 +150,12 @@ public class AuthController : ControllerBase
     }
 
     // Self-servis Customer kaydı. Buradaki kontroller savunma amaçlı, Web zaten doğruluyor.
-    // Login ile aynı şekilde JWT üretip döner.
+    // Hesap pasif açılır ve e-posta doğrulama token'ı döner; oturum açılmaz.
+    // Adres kayıtlıysa yeni hesap açılmaz, Created=false döner (Web ekranda ayırt etmez).
     [AllowAnonymous]
     [EnableRateLimiting("register")]
     [HttpPost("register")]
-    [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(RegisterResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Register(RegisterRequest request)
     {
@@ -158,11 +179,14 @@ public class AuthController : ControllerBase
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = policyError });
         }
 
-        if (await _context.Users.AnyAsync(u => u.Email == email))
+        var existing = await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
+        if (existing != null)
         {
-            return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Bu e-postaya sahip bir hesap zaten var." });
+            return Ok(await ExistingAddressAsync(existing));
         }
 
+        // Pending müşteri: Active=false ve LastActive=null, doğrulama bağlantısıyla etkinleşir.
+        // Bu ikili, yöneticinin pasife aldığı (LastActive dolu) hesaplardan ayırt edilmesini sağlar.
         var user = new AppUser
         {
             Name = name,
@@ -170,27 +194,104 @@ public class AuthController : ControllerBase
             Phone = phone,
             PasswordHash = PasswordHasher.Hash(password),
             Role = Role.Customer,
-            Active = true,
-            LastActive = DateTime.Now,
+            Active = false,
+            LastActive = null,
+            EmailConfirmedOn = null,
             SecurityStamp = Guid.NewGuid().ToString("N")
         };
 
         _context.Users.Add(user);
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Aynı adresle eşzamanlı kayıt: tekil index yakaladı, mevcut hesap gibi davranılır.
+            _context.Entry(user).State = EntityState.Detached;
+            existing = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == email);
+            if (existing == null)
+            {
+                throw;
+            }
+            return Ok(await ExistingAddressAsync(existing));
+        }
+
+        var rawToken = await _accountTokens.IssueAsync(user.Id, AccountTokenPurpose.EmailConfirmation);
+
+        await _audit.LogAsync(user.Id, "Account registered (self-service Customer, awaiting email confirmation)", "Auth", ClientIp);
+
+        _logger.LogInformation("Self-service customer registration pending email confirmation. UserId={UserId}", user.Id);
+
+        return Ok(new RegisterResponse { Created = true, Token = rawToken, Email = user.Email, Name = user.Name });
+    }
+
+    // Kayıtlı adresle kayıt denemesi: hesap açılmaz, denetim kaydı yazılır.
+    private async Task<RegisterResponse> ExistingAddressAsync(AppUser existing)
+    {
+        await _audit.LogAsync(existing.Id, "Registration attempted with an already registered email", "Auth", ClientIp);
+        _logger.LogInformation("Registration attempted with an already registered email. UserId={UserId}", existing.Id);
+
+        return new RegisterResponse { Created = false, Email = existing.Email, Name = existing.Name };
+    }
+
+    // E-posta doğrulama bağlantısından gelir: token'ı doğrular, hesabı etkinleştirir, tüketir.
+    // Parola istenmez; müşteri parolasını kayıtta belirledi.
+    [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
+    [HttpPost("confirm-email")]
+    [ProducesResponseType(typeof(ConfirmEmailResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailRequest request)
+    {
+        var valid = await _accountTokens.ValidateAsync(request.Token, AccountTokenPurpose.EmailConfirmation);
+
+        // Yalnızca hâlâ doğrulama bekleyen hesap etkinleşir.
+        if (valid?.User == null || !IsAwaitingEmailConfirmation(valid.User))
+        {
+            return Ok(new ConfirmEmailResponse { Success = false });
+        }
+
+        var user = valid.User;
+        var now = DateTime.Now;
+
+        user.Active = true;
+        user.EmailConfirmedOn = now;
+        valid.ConsumedOn = now;
         await _context.SaveChangesAsync();
 
-        await _audit.LogAsync(user.Id, "Account registered (self-service Customer)", "Auth", ClientIp);
+        await _audit.LogAsync(user.Id, "Email confirmed via link (self-service Customer)", "Auth", ClientIp);
 
-        var (token, expiresAt) = _tokens.CreateToken(user);
+        _logger.LogInformation("Customer email confirmed. UserId={UserId}", user.Id);
 
-        _logger.LogInformation("Self-service customer registration succeeded. UserId={UserId}", user.Id);
-
-        return Ok(new LoginResponse
-        {
-            Token = token,
-            ExpiresAt = expiresAt,
-            User = ToDto(user)
-        });
+        return Ok(new ConfirmEmailResponse { Success = true });
     }
+
+    // "Bağlantıyı yeniden gönder": yalnızca doğrulama bekleyen hesaba yeni token üretir,
+    // eskisini iptal eder. Hesap yoksa da 200 döner; e-postayı Web gönderir.
+    [AllowAnonymous]
+    [EnableRateLimiting("email-confirmation")]
+    [HttpPost("resend-confirmation")]
+    [ProducesResponseType(typeof(ResendConfirmationResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ResendConfirmation(ResendConfirmationRequest request)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
+
+        if (user == null || !IsAwaitingEmailConfirmation(user))
+        {
+            return Ok(new ResendConfirmationResponse { Issued = false });
+        }
+
+        var rawToken = await _accountTokens.IssueAsync(user.Id, AccountTokenPurpose.EmailConfirmation);
+
+        await _audit.LogAsync(user.Id, "Email confirmation link resent", "Auth", ClientIp);
+
+        return Ok(new ResendConfirmationResponse { Issued = true, Token = rawToken, Email = user.Email, Name = user.Name });
+    }
+
+    // Kayıttan sonra hiç etkinleşmemiş müşteri. LastActive=null şartı, yöneticinin
+    // pasife aldığı hesabın doğrulama bağlantısıyla yeniden açılmasını engeller.
+    private static bool IsAwaitingEmailConfirmation(AppUser user) =>
+        user.Role == Role.Customer && !user.Active && user.EmailConfirmedOn == null && user.LastActive == null;
 
     // Web'in çerez oturumu için periyodik kontrol: hesap pasife alındı mı,
     // SecurityStamp DB'de değişti mi.
@@ -296,12 +397,27 @@ public class AuthController : ControllerBase
             var rawToken = await _accountTokens.IssueAsync(user.Id, AccountTokenPurpose.PasswordReset);
             response = new ForgotPasswordResponse { Issued = true, Token = rawToken, Email = user.Email, Name = user.Name };
         }
+        else if (user != null && IsAwaitingEmailConfirmation(user))
+        {
+            // Doğrulama bekleyen müşteri parolasını zaten biliyor olabilir; asıl eksik doğrulama.
+            // Sıfırlama yerine doğrulama bağlantısı üretilir, Web ekranda farkı göstermez.
+            var rawToken = await _accountTokens.IssueAsync(user.Id, AccountTokenPurpose.EmailConfirmation);
+            response = new ForgotPasswordResponse
+            {
+                Issued = true, Token = rawToken, Email = user.Email, Name = user.Name,
+                Purpose = AccountTokenPurpose.EmailConfirmation
+            };
+        }
         else
         {
             response = new ForgotPasswordResponse { Issued = false };
         }
 
-        await _audit.LogAsync(user?.Id, "Password reset requested", "Auth", ClientIp);
+        await _audit.LogAsync(user?.Id,
+            response.Purpose == AccountTokenPurpose.EmailConfirmation
+                ? "Password reset requested; email confirmation link sent instead (account awaiting confirmation)"
+                : "Password reset requested",
+            "Auth", ClientIp);
 
         return Ok(response);
     }
@@ -329,6 +445,12 @@ public class AuthController : ControllerBase
     [ProducesResponseType(typeof(SetPasswordResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> SetPassword(SetPasswordRequest request)
     {
+        // E-posta doğrulama token'ı parola değiştirmeye yaramaz.
+        if (request.Purpose is not (AccountTokenPurpose.Activation or AccountTokenPurpose.PasswordReset))
+        {
+            return Ok(new SetPasswordResponse { Success = false, Invalid = true });
+        }
+
         var valid = await _accountTokens.ValidateAsync(request.Token, request.Purpose);
 
         if (valid == null || valid.User == null)

@@ -27,7 +27,7 @@ Tarayıcı ──► SmartFault.Web (ASP.NET Core MVC) ──HTTP/JSON + JWT─�
 
 ## Temel özellikler
 
-- **Kimlik doğrulama:** Giriş, müşteri kaydı, e-postayla hesap aktivasyonu ve parola sıfırlama, hesap kilitleme, parola politikası, PBKDF2 ile parola hash'leme. JWT'yi API üretir, Web onu authentication cookie'sinde saklar.
+- **Kimlik doğrulama:** Giriş, e-posta doğrulamalı müşteri kaydı, e-postayla hesap aktivasyonu ve parola sıfırlama, hesap kilitleme, parola politikası, PBKDF2 ile parola hash'leme. JWT'yi API üretir, Web onu authentication cookie'sinde saklar.
 - **İş emri akışı:** Kabul, reddetme, bekletme, devam ettirme, devretme ve destek ekibi ekleme; personelin iş yüküne göre atama.
 - **Harita:** Leaflet haritası; Nominatim uyumlu bir geocoding sağlayıcısıyla (varsayılan LocationIQ) adres arama ve autocomplete.
 - **Arıza fotoğrafları:** Magic bytes ile doğrulanır, `wwwroot` dışında (`SmartFault.Web/storage/`) saklanır ve yalnızca yetki kontrolü yapan bir controller üzerinden sunulur.
@@ -132,15 +132,19 @@ Operasyon kullanıcısı davet eder. Bu yüzden ilk Operasyon hesabı tek bir SQ
 oluşturulur:
 
 1. Web uygulamasında `/Account/Register` sayfasından normal bir hesap açın. Parola,
-   uygulamanın parola politikasına göre kontrol edilir ve hash'lenerek saklanır.
-2. Oturumu kapatın.
+   uygulamanın parola politikasına göre kontrol edilir ve hash'lenerek saklanır. Kayıttan
+   sonra oturum açılmaz; hesap e-posta doğrulanana kadar pasif kalır.
+2. Kayıt e-postasındaki "Hesabımı etkinleştir" bağlantısını açın ve sayfadaki düğmeye
+   basın. Development ortamında SMTP ayarlanmamışsa e-posta gönderilmez; bağlantı dahil
+   e-postanın tamamı Web uygulamasının loguna (konsol ve `SmartFault.Web/logs/`) yazılır,
+   bağlantı oradan kopyalanır.
 3. Bu hesabın rolünü veritabanında Operasyon yapın:
 
    ```sql
    UPDATE Users SET Role = N'Operations' WHERE Email = N'<kayit-olurken-kullanilan-e-posta>';
    ```
 
-4. Aynı e-posta ve parolayla yeniden giriş yapın. Hesap artık Operasyon portalını açar.
+4. Aynı e-posta ve parolayla Operasyon portalını seçerek giriş yapın.
 
 ### 7. Ekipler, personel ve diğer kullanıcılar
 
@@ -149,6 +153,7 @@ Bundan sonraki her şey uygulama içinden, Operasyon portalında yapılır:
 - **Ekipler ve personel:** Operasyon > Ekipler ekranından personel eklenir. Personelin ekip adı yazılır; o adla bir ekip yoksa otomatik oluşturulur.
 - **Saha kullanıcıları:** Personel eklenirken e-posta da girilirse o personel için bir saha hesabı davet edilir. Var olan bir personele sonradan hesap açmak için Operasyon > Kullanıcılar ekranında saha rolü seçilip personel bağlanır.
 - **Yeni Operasyon kullanıcıları:** Operasyon > Kullanıcılar ekranından davet edilir.
+- **Müşteri kaydı ve e-posta doğrulaması:** Müşteri kaydında e-posta doğrulaması zorunludur. Hesap pasif açılır ve e-postadaki bağlantı (24 saat geçerli, tek kullanımlık) ile etkinleşir; doğrulanmadan giriş yapılamaz. Doğrulanmamış hesapla giriş denenirse "E-postanızı doğrulayın" uyarısı ve "Bağlantıyı yeniden gönder" düğmesi çıkar; doğrulama bekleyen hesap "Şifremi unuttum" kullanırsa da doğrulama e-postası gönderilir. Kayıt ekranı adresin daha önce kayıtlı olup olmadığını göstermez; kayıtlı bir adresle kayıt denenirse yeni hesap açılmaz ve adresin sahibine bilgi e-postası gider.
 - **Aktivasyon:** Davet edilen hesap, davet e-postasındaki bağlantıyla parolasını belirleyip aktifleşir. Development ortamında SMTP ayarlanmamışsa aktivasyon bağlantısı davet sonrasında ekranda gösterilir ve uygulama loguna yazılır.
 
 ## Testler

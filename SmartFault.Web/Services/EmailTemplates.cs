@@ -54,4 +54,31 @@ public static class EmailTemplates
      Bu isteği siz yapmadıysanız mevcut parolanız değişmez.</p>";
         return Layout("Parola sıfırlama", inner);
     }
+
+    /* Müşteri kaydı: parola kayıtta belirlendi, bağlantı yalnızca e-postayı doğrular. */
+    public static string EmailConfirmation(string name, string link, int hoursValid)
+    {
+        var inner = $@"
+  <p>Merhaba {WebUtility.HtmlEncode(name)},</p>
+  <p>SmartFault'a kaydolduğunuz için teşekkürler. Hesabınızı etkinleştirmek için
+     e-posta adresinizi aşağıdaki bağlantıyla doğrulayın.</p>
+  {Button(link, "Hesabımı etkinleştir")}
+  <p style=""font-size:13px;color:#6b7280"">Bu bağlantı {hoursValid} saat geçerlidir ve yalnızca bir kez kullanılabilir.</p>";
+        return Layout("E-posta adresinizi doğrulayın", inner);
+    }
+
+    /* Kayıtlı bir adresle yeniden kayıt denendi: yeni hesap açılmadı, sahibine haber verilir. */
+    public static string RegistrationAttempt(string name, string loginUrl, string forgotPasswordUrl)
+    {
+        var inner = $@"
+  <p>Merhaba {WebUtility.HtmlEncode(name)},</p>
+  <p>Bu e-posta adresiyle SmartFault'ta yeni bir hesap açılmaya çalışıldı. Adres zaten
+     bir hesaba kayıtlı olduğu için yeni hesap açılmadı ve mevcut hesabınızda hiçbir şey değişmedi.</p>
+  <p>Bu deneme sizseniz mevcut hesabınızla giriş yapabilirsiniz:</p>
+  {Button(loginUrl, "Giriş yap")}
+  <p style=""font-size:13px;color:#6b7280"">Parolanızı hatırlamıyorsanız
+     <a href=""{WebUtility.HtmlEncode(forgotPasswordUrl)}"">Şifremi unuttum</a> sayfasından yeni bir parola belirleyebilirsiniz.
+     Bu deneme siz değilseniz bir şey yapmanız gerekmez.</p>";
+        return Layout("Bu adresle kayıt olunmaya çalışıldı", inner);
+    }
 }

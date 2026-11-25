@@ -58,6 +58,18 @@
                     </div>
                 }  
 
+                @if (ViewBag.UnconfirmedEmail is string unconfirmedEmail)
+                {
+                    @* Düğme, iç içe form olmasın diye aşağıdaki ayrı forma form="..." ile bağlanır. *@
+                    <div class="alert alert-warning small mt-3">
+                        <div class="fw-semibold">E-postanızı doğrulayın</div>
+                        <div class="mt-1">Hesabınız henüz etkinleştirilmedi. <strong>@unconfirmedEmail</strong> adresine gönderilen bağlantıyla hesabınızı etkinleştirin.</div>
+                        <button type="submit" form="resendConfirmationForm" class="btn btn-sm btn-outline-dark mt-2">
+                            <i class="bi bi-envelope-arrow-up me-1"></i>Bağlantıyı yeniden gönder
+                        </button>
+                    </div>
+                }
+
                 <p class="text-muted small">Portalınızı seçin ve giriş bilgilerinizi girin.</p>
 
                 <div class="row g-2 mt-2" role="radiogroup" aria-label="Portal">
@@ -119,6 +131,12 @@
 
                 <p class="text-center text-muted mt-4 mb-0" style="font-size:.72rem"><i class="bi bi-shield-check me-1"></i>SmartFault SSO korumalı · TLS şifreli</p>
             </form>
+            @if (ViewBag.UnconfirmedEmail is string resendEmail)
+            {
+                <form id="resendConfirmationForm" method="post" asp-action="ResendConfirmation" class="d-none">
+                    <input type="hidden" name="email" value="@resendEmail" />
+                </form>
+            }
         </div>
     </div>
 

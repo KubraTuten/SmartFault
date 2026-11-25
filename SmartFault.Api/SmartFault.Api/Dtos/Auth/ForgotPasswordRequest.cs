@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using SmartFault.Api.Enums;
+
 namespace SmartFault.Api.Dtos;
 
 // Şifremi unuttum isteği gövdesi.
@@ -14,4 +17,8 @@ public class ForgotPasswordResponse
     public string? Token { get; set; }
     public string? Email { get; set; }
     public string? Name { get; set; }
+
+    // Token'ın amacı: PasswordReset ya da doğrulama bekleyen hesapta EmailConfirmation.
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public AccountTokenPurpose Purpose { get; set; } = AccountTokenPurpose.PasswordReset;
 }

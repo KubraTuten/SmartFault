@@ -4,4 +4,7 @@ namespace SmartFault.Web.Services.Api;
 public class ApiProblemDetails
 {
     public string? Detail { get; set; }
+
+    // API'nin ek hata kodu (ör. "email_not_confirmed"); çoğu yanıtta boştur.
+    public string? Code { get; set; }
 }

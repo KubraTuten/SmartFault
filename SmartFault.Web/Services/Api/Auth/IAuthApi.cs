@@ -14,8 +14,8 @@ public interface IAuthApi
     // Valid/Invalid (401, oturum kapatılır)/Unavailable (API kesintisi, oturuma dokunulmaz).
     Task<SessionCheckOutcome> CheckSessionAsync(string token, CancellationToken ct = default);
 
-    // Register artık DB'ye değil API'ye erişir. Success/Fail (400, mesaj aynen gösterilir)/
-    // ServiceUnavailable.
+    // Kayıt API'de: Created (yeni pending hesap + doğrulama token'ı)/AlreadyRegistered (hesap
+    // açılmadı)/Fail (400, mesaj aynen gösterilir)/ServiceUnavailable. Oturum açılmaz.
     Task<RegisterApiResult> RegisterAsync(
         string name, string email, string phone, string password, string clientIp, CancellationToken ct = default);
 
@@ -36,6 +36,12 @@ public interface IAuthApi
     Task<SetPasswordApiResult> SetPasswordAsync(
         string token, AccountTokenPurpose purpose, string newPassword, string clientIp, CancellationToken ct = default);
 
+    // E-posta doğrulama bağlantısının POST adımı: token'ı tüketir, hesabı etkinleştirir.
+    Task<ConfirmEmailOutcome> ConfirmEmailAsync(string token, string clientIp, CancellationToken ct = default);
+
+    // Doğrulama bağlantısını yeniden üretir. Issued/NotIssued (ekranda fark gösterilmez)/ServiceUnavailable.
+    Task<ForgotPasswordApiResult> ResendConfirmationAsync(string email, string clientIp, CancellationToken ct = default);
+
     // Logout'un kendi denetim kaydı; başarısız olsa da çıkış işlemi engellenmez.
     Task LogoutAsync(string token, string clientIp, CancellationToken ct = default);
 }
@@ -44,24 +50,33 @@ public enum LoginOutcome
 {
     Success,
     InvalidCredentials,
+
+    // Parola doğru ama self-servis müşteri e-postasını henüz doğrulamadı (API 403).
+    EmailNotConfirmed,
     ServiceUnavailable
 }
 
 public enum RegisterOutcome
 {
-    Success,
+    Created,
+    AlreadyRegistered,
     Fail,
     ServiceUnavailable
 }
 
-// RegisterAsync sonucu. Token yalnızca Success durumunda doludur.
+// RegisterAsync sonucu. Token yalnızca Created, Email/Name Created ve AlreadyRegistered durumunda doludur.
 public class RegisterApiResult
 {
     public RegisterOutcome Outcome { get; private init; }
     public string? Token { get; private init; }
+    public string? Email { get; private init; }
+    public string? Name { get; private init; }
     public string? ErrorMessage { get; private init; }
 
-    public static RegisterApiResult Success(string token) => new() { Outcome = RegisterOutcome.Success, Token = token };
+    public static RegisterApiResult Created(string token, string email, string name) =>
+        new() { Outcome = RegisterOutcome.Created, Token = token, Email = email, Name = name };
+    public static RegisterApiResult AlreadyRegistered(string email, string name) =>
+        new() { Outcome = RegisterOutcome.AlreadyRegistered, Email = email, Name = name };
     public static RegisterApiResult Fail(string message) => new() { Outcome = RegisterOutcome.Fail, ErrorMessage = message };
     public static RegisterApiResult ServiceUnavailable() => new() { Outcome = RegisterOutcome.ServiceUnavailable };
 }
@@ -102,8 +117,12 @@ public class ForgotPasswordApiResult
     public string? Email { get; private init; }
     public string? Name { get; private init; }
 
-    public static ForgotPasswordApiResult IssuedResult(string token, string email, string name) =>
-        new() { Outcome = ForgotPasswordOutcome.Issued, Token = token, Email = email, Name = name };
+    // Issued iken token'ın amacı; şifremi unuttumda doğrulama bekleyen hesapta EmailConfirmation olur.
+    public AccountTokenPurpose Purpose { get; private init; } = AccountTokenPurpose.PasswordReset;
+
+    public static ForgotPasswordApiResult IssuedResult(string token, string email, string name,
+        AccountTokenPurpose purpose = AccountTokenPurpose.PasswordReset) =>
+        new() { Outcome = ForgotPasswordOutcome.Issued, Token = token, Email = email, Name = name, Purpose = purpose };
     public static ForgotPasswordApiResult NotIssuedResult() => new() { Outcome = ForgotPasswordOutcome.NotIssued };
     public static ForgotPasswordApiResult ServiceUnavailableResult() => new() { Outcome = ForgotPasswordOutcome.ServiceUnavailable };
 }
@@ -150,6 +169,13 @@ public class SetPasswordApiResult
     public static SetPasswordApiResult ServiceUnavailableResult() => new() { Outcome = SetPasswordOutcome.ServiceUnavailable };
 }
 
+public enum ConfirmEmailOutcome
+{
+    Confirmed,
+    Invalid,
+    ServiceUnavailable
+}
+
 public enum SessionCheckOutcome
 {
     Valid,
@@ -165,5 +191,6 @@ public class LoginApiResult
 
     public static LoginApiResult Success(string token) => new() { Outcome = LoginOutcome.Success, Token = token };
     public static LoginApiResult InvalidCredentials() => new() { Outcome = LoginOutcome.InvalidCredentials };
+    public static LoginApiResult EmailNotConfirmed() => new() { Outcome = LoginOutcome.EmailNotConfirmed };
     public static LoginApiResult ServiceUnavailable() => new() { Outcome = LoginOutcome.ServiceUnavailable };
 }

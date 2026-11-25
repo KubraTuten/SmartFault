@@ -43,6 +43,15 @@ public class AuthApi : IAuthApi
                 return LoginApiResult.InvalidCredentials();
             }
 
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                var problem = await response.Content.ReadFromJsonAsync<ApiProblemDetails>(cancellationToken: ct);
+                if (problem?.Code == "email_not_confirmed")
+                {
+                    return LoginApiResult.EmailNotConfirmed();
+                }
+            }
+
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogError("Giriş API'sinden beklenmeyen durum kodu döndü: {StatusCode}", response.StatusCode);
@@ -127,13 +136,15 @@ public class AuthApi : IAuthApi
 
             if (response.IsSuccessStatusCode)
             {
-                var body = await response.Content.ReadFromJsonAsync<LoginResponseApiModel>(cancellationToken: ct);
-                if (string.IsNullOrEmpty(body?.Token))
+                var body = await response.Content.ReadFromJsonAsync<RegisterResponseApiModel>(cancellationToken: ct);
+                if (body is null || string.IsNullOrEmpty(body.Email) || (body.Created && string.IsNullOrEmpty(body.Token)))
                 {
                     _logger.LogError("Kayıt API'si başarılı durum kodu döndü ama gövde boş/bozuktu.");
                     return RegisterApiResult.ServiceUnavailable();
                 }
-                return RegisterApiResult.Success(body.Token);
+                return body.Created
+                    ? RegisterApiResult.Created(body.Token!, body.Email, body.Name ?? "")
+                    : RegisterApiResult.AlreadyRegistered(body.Email, body.Name ?? "");
             }
 
             if (response.StatusCode == HttpStatusCode.BadRequest)
@@ -244,7 +255,10 @@ public class AuthApi : IAuthApi
 
             if (body.Issued && !string.IsNullOrEmpty(body.Token) && !string.IsNullOrEmpty(body.Email) && !string.IsNullOrEmpty(body.Name))
             {
-                return ForgotPasswordApiResult.IssuedResult(body.Token, body.Email, body.Name);
+                var purpose = body.Purpose == nameof(AccountTokenPurpose.EmailConfirmation)
+                    ? AccountTokenPurpose.EmailConfirmation
+                    : AccountTokenPurpose.PasswordReset;
+                return ForgotPasswordApiResult.IssuedResult(body.Token, body.Email, body.Name, purpose);
             }
 
             return ForgotPasswordApiResult.NotIssuedResult();
@@ -351,6 +365,96 @@ public class AuthApi : IAuthApi
         }
     }
 
+    public async Task<ConfirmEmailOutcome> ConfirmEmailAsync(string token, string clientIp, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/confirm-email")
+        {
+            Content = JsonContent.Create(new { Token = token })
+        };
+
+        if (!string.IsNullOrEmpty(clientIp))
+        {
+            request.Headers.TryAddWithoutValidation("X-Client-Ip", clientIp);
+        }
+
+        try
+        {
+            using var response = await _http.SendAsync(request, ct);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("E-posta doğrulama API'sinden beklenmeyen durum kodu döndü: {StatusCode}", response.StatusCode);
+                return ConfirmEmailOutcome.ServiceUnavailable;
+            }
+
+            var body = await response.Content.ReadFromJsonAsync<ConfirmEmailResponseApiModel>(cancellationToken: ct);
+            if (body is null)
+            {
+                _logger.LogError("E-posta doğrulama API'si başarılı durum kodu döndü ama gövde boş/bozuktu.");
+                return ConfirmEmailOutcome.ServiceUnavailable;
+            }
+
+            return body.Success ? ConfirmEmailOutcome.Confirmed : ConfirmEmailOutcome.Invalid;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            _logger.LogError(ex, "E-posta doğrulama API'sine ulaşılamadı. BaseAddress={BaseAddress}", _http.BaseAddress);
+            return ConfirmEmailOutcome.ServiceUnavailable;
+        }
+    }
+
+    public async Task<ForgotPasswordApiResult> ResendConfirmationAsync(string email, string clientIp, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/resend-confirmation")
+        {
+            Content = JsonContent.Create(new { Email = email })
+        };
+
+        if (!string.IsNullOrEmpty(clientIp))
+        {
+            request.Headers.TryAddWithoutValidation("X-Client-Ip", clientIp);
+        }
+
+        try
+        {
+            using var response = await _http.SendAsync(request, ct);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("Doğrulama bağlantısı yeniden gönderme API'sinden beklenmeyen durum kodu döndü: {StatusCode}", response.StatusCode);
+                return ForgotPasswordApiResult.ServiceUnavailableResult();
+            }
+
+            // Yanıt gövdesi şifremi unuttum ile aynı biçimde (Issued/Token/Email/Name).
+            var body = await response.Content.ReadFromJsonAsync<ForgotPasswordResponseApiModel>(cancellationToken: ct);
+            if (body is null)
+            {
+                _logger.LogError("Doğrulama bağlantısı yeniden gönderme API'si başarılı durum kodu döndü ama gövde boş/bozuktu.");
+                return ForgotPasswordApiResult.ServiceUnavailableResult();
+            }
+
+            if (body.Issued && !string.IsNullOrEmpty(body.Token) && !string.IsNullOrEmpty(body.Email) && !string.IsNullOrEmpty(body.Name))
+            {
+                return ForgotPasswordApiResult.IssuedResult(body.Token, body.Email, body.Name);
+            }
+
+            return ForgotPasswordApiResult.NotIssuedResult();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException)
+        {
+            _logger.LogError(ex, "Doğrulama bağlantısı yeniden gönderme API'sine ulaşılamadı. BaseAddress={BaseAddress}", _http.BaseAddress);
+            return ForgotPasswordApiResult.ServiceUnavailableResult();
+        }
+    }
+
     public async Task LogoutAsync(string token, string clientIp, CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout");
@@ -380,12 +484,28 @@ public class AuthApi : IAuthApi
 }
 
 // API'nin ham JSON gövdelerini okumak için; controller'lar yalnızca *ApiResult tiplerini görür.
+internal class RegisterResponseApiModel
+{
+    public bool Created { get; set; }
+    public string? Token { get; set; }
+    public string? Email { get; set; }
+    public string? Name { get; set; }
+}
+
+internal class ConfirmEmailResponseApiModel
+{
+    public bool Success { get; set; }
+}
+
 internal class ForgotPasswordResponseApiModel
 {
     public bool Issued { get; set; }
     public string? Token { get; set; }
     public string? Email { get; set; }
     public string? Name { get; set; }
+
+    // "PasswordReset" ya da "EmailConfirmation"; resend-confirmation yanıtında yok.
+    public string? Purpose { get; set; }
 }
 
 internal class ValidateResetTokenResponseApiModel

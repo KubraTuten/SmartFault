@@ -50,9 +50,10 @@ public class EnumLadderTests
     }
 
     [Fact]
-    public void AccountTokenPurpose_values_are_the_expected_two()
+    public void AccountTokenPurpose_values_are_the_expected_three()
     {
-        Assert.Equal(new[] { "Activation", "PasswordReset" },
+        // DB'de metin olarak saklanır; API'deki kopyayla aynı adlar olmalı.
+        Assert.Equal(new[] { "Activation", "PasswordReset", "EmailConfirmation" },
             Enum.GetNames<AccountTokenPurpose>());
     }
 }

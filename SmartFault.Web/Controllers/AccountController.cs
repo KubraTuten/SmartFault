@@ -88,6 +88,13 @@ public class AccountController : Controller
             ModelState.AddModelError(string.Empty, "E-posta veya şifre hatalı.");
             return View();
         }
+
+        // Parola doğru ama e-posta doğrulanmamış: görünüm "Bağlantıyı yeniden gönder" düğmesini gösterir.
+        if (result.Outcome == LoginOutcome.EmailNotConfirmed)
+        {
+            ViewBag.UnconfirmedEmail = email;
+            return View();
+        }
         // API başarılı girişte JWT döndürmüş olmalı.
      
         if (string.IsNullOrWhiteSpace(result.Token))
@@ -236,23 +243,113 @@ public class AccountController : Controller
             return View();
         }
 
-        // Başarılı kayıt: kimlik Login ile aynı şekilde JWT'nin claim'lerinden
-        // kurulur ve token "access_token" olarak saklanır.
-        var jwtClaims = new JwtSecurityTokenHandler().ReadJwtToken(result.Token).Claims;
-        var identity = BuildIdentityFromClaims(jwtClaims);
-
-        var authProperties = new AuthenticationProperties();
-        authProperties.StoreTokens(new[]
+        // Oturum açılmaz. Yeni hesaba doğrulama bağlantısı, kayıtlı adrese "kayıt denendi"
+        // e-postası gider; ekranda iki durum ayırt edilmez.
+        if (result.Outcome == RegisterOutcome.Created)
         {
-            new AuthenticationToken { Name = "access_token", Value = result.Token! }
-        });
+            await SendConfirmationEmailAsync(result.Email!, result.Name!, result.Token!);
+        }
+        else
+        {
+            await TrySendAsync(result.Email!, result.Name!,
+                "SmartFault — bu adresle kayıt olunmaya çalışıldı",
+                EmailTemplates.RegistrationAttempt(result.Name!,
+                    Url.Action("Login", "Account", null, Request.Scheme)!,
+                    Url.Action("ForgotPassword", "Account", null, Request.Scheme)!));
+        }
 
-        await HttpContext.SignInAsync(
-            CookieAuthenticationDefaults.AuthenticationScheme,
-            new ClaimsPrincipal(identity),
-            authProperties);
+        return RedirectToAction(nameof(RegisterConfirmation));
+    }
 
-        return RedirectToAction("Index", "Home", new { area = "Customer" });
+    // Kayıttan sonra her durumda gösterilen sayfa.
+    [HttpGet]
+    public IActionResult RegisterConfirmation() => View();
+
+    // E-postadaki doğrulama bağlantısı. GET token'ı tüketmez; e-posta istemcilerinin bağlantıyı
+    // önceden açması hesabı etkinleştirip bağlantıyı harcamasın diye etkinleştirme POST ile yapılır.
+    [EnableRateLimiting("password-reset")]
+    [HttpGet]
+    public async Task<IActionResult> ConfirmEmail(string token)
+    {
+        // Token'sız istek API'ye gitmez; hizmet hatası değil, geçersiz bağlantıdır.
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            ViewBag.Invalid = true;
+            return View();
+        }
+
+        var result = await _authApi.ValidateResetTokenAsync(token, AccountTokenPurpose.EmailConfirmation, HttpContext.RequestAborted);
+
+        ViewBag.ServiceError = result.Outcome == ValidateResetTokenOutcome.ServiceUnavailable;
+        ViewBag.Invalid = result.Outcome == ValidateResetTokenOutcome.Invalid;
+        ViewBag.Token = token;
+        ViewBag.DisplayName = result.DisplayName ?? "";
+        return View();
+    }
+
+    [EnableRateLimiting("password-reset")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [ActionName("ConfirmEmail")]
+    public async Task<IActionResult> ConfirmEmailPost(string token)
+    {
+        var outcome = string.IsNullOrWhiteSpace(token)
+            ? ConfirmEmailOutcome.Invalid
+            : await _authApi.ConfirmEmailAsync(token, ClientIp, HttpContext.RequestAborted);
+
+        if (outcome == ConfirmEmailOutcome.Confirmed)
+        {
+            TempData["LoginMessage"] = "E-posta adresiniz doğrulandı ve hesabınız etkinleştirildi. Şimdi giriş yapabilirsiniz.";
+            return RedirectToAction(nameof(Login));
+        }
+
+        ViewBag.ServiceError = outcome == ConfirmEmailOutcome.ServiceUnavailable;
+        ViewBag.Invalid = outcome == ConfirmEmailOutcome.Invalid;
+        return View("ConfirmEmail");
+    }
+
+    // Girişte "E-postanızı doğrulayın" uyarısındaki düğme. Yanıt her durumda aynıdır.
+    [EnableRateLimiting("email-confirmation")]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendConfirmation(string email)
+    {
+        var result = await _authApi.ResendConfirmationAsync(email ?? "", ClientIp, HttpContext.RequestAborted);
+
+        if (result.Outcome == ForgotPasswordOutcome.ServiceUnavailable)
+        {
+            ModelState.AddModelError(string.Empty,
+                "Bağlantı şu anda gönderilemiyor. Lütfen birkaç dakika sonra tekrar deneyin.");
+            return View(nameof(Login));
+        }
+
+        if (result.Outcome == ForgotPasswordOutcome.Issued)
+        {
+            await SendConfirmationEmailAsync(result.Email!, result.Name!, result.Token!);
+        }
+
+        TempData["LoginMessage"] = "Bu adres doğrulama bekliyorsa yeni bir etkinleştirme bağlantısı gönderildi. E-postanızı kontrol edin.";
+        return RedirectToAction(nameof(Login));
+    }
+
+    private Task SendConfirmationEmailAsync(string email, string name, string token)
+    {
+        var link = Url.Action(nameof(ConfirmEmail), "Account", new { token }, Request.Scheme)!;
+        return TrySendAsync(email, name, "SmartFault — e-posta adresinizi doğrulayın",
+            EmailTemplates.EmailConfirmation(name, link, hoursValid: 24));
+    }
+
+    // Gönderim hatası kullanıcıya yansıtılmaz (adresin kayıtlı olduğu anlaşılırdı), log'a yazılır.
+    private async Task TrySendAsync(string email, string name, string subject, string html)
+    {
+        try
+        {
+            await _email.SendAsync(email, name, subject, html);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send account email with subject {Subject}.", subject);
+        }
     }
 
     // Sahiplik kontrolü ve okundu işaretleme API'de; yönlendirme Web'in işi.
@@ -325,7 +422,12 @@ public class AccountController : Controller
             return View();
         }
 
-        if (result.Outcome == ForgotPasswordOutcome.Issued)
+        // Doğrulama bekleyen müşteriye sıfırlama yerine doğrulama bağlantısı gider; ekran aynı kalır.
+        if (result.Outcome == ForgotPasswordOutcome.Issued && result.Purpose == AccountTokenPurpose.EmailConfirmation)
+        {
+            await SendConfirmationEmailAsync(result.Email!, result.Name!, result.Token!);
+        }
+        else if (result.Outcome == ForgotPasswordOutcome.Issued)
         {
             var link = Url.Action(
                 "SetPassword", "Account",
@@ -357,6 +459,13 @@ public class AccountController : Controller
     [HttpGet]
     public async Task<IActionResult> SetPassword(string token, AccountTokenPurpose purpose)
     {
+        // E-posta doğrulama token'ı bu sayfada kullanılamaz.
+        if (!IsPasswordPurpose(purpose))
+        {
+            ViewBag.Invalid = true;
+            return View();
+        }
+
         // Token tüketilmeden, yalnızca görüntüleme için doğrulanır.
         var result = await _authApi.ValidateResetTokenAsync(token, purpose, HttpContext.RequestAborted);
 
@@ -387,6 +496,12 @@ public class AccountController : Controller
         string newPassword,
         string confirmPassword)
     {
+        if (!IsPasswordPurpose(purpose))
+        {
+            ViewBag.Invalid = true;
+            return View();
+        }
+
         // Token GET ile POST arasında tüketilmiş olabilir; burada tüketmeden yeniden doğrulanır.
         // Asıl tüketen doğrulama SetPasswordAsync'te.
         var validation = await _authApi.ValidateResetTokenAsync(token, purpose, HttpContext.RequestAborted);
@@ -443,6 +558,9 @@ public class AccountController : Controller
 
         return RedirectToAction("Login");
     }
+
+    private static bool IsPasswordPurpose(AccountTokenPurpose purpose) =>
+        purpose is AccountTokenPurpose.Activation or AccountTokenPurpose.PasswordReset;
 
     // Giriş yapan kullanıcı kendi şifresini değiştirebilir.
     [Authorize]
