@@ -85,7 +85,7 @@ public class LogsController : ControllerBase
     public async Task<IActionResult> ExportAudit(LogsExportAuditRequest request)
     {
         await _audit.LogAsync(CurrentUserId,
-            $"Audit log exported to CSV ({request.RowCount} rows)", "Logs", ClientIp);
+            $"Sistem kayıtları CSV olarak dışa aktarıldı ({request.RowCount} satır)", "Logs", ClientIp);
         return Ok();
     }
 

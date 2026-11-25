@@ -35,7 +35,7 @@ public class ReportsController : ControllerBase
     public async Task<IActionResult> ExportAudit(ReportsExportAuditRequest request)
     {
         await _audit.LogAsync(CurrentUserId,
-            $"Reports exported to CSV (aralık: {request.RangeLabel})", "Reports", ClientIp);
+            $"Raporlar CSV olarak dışa aktarıldı (aralık: {request.RangeLabel})", "Reports", ClientIp);
         return Ok();
     }
 
@@ -43,7 +43,7 @@ public class ReportsController : ControllerBase
     [HttpPost("dashboard-export/audit")]
     public async Task<IActionResult> DashboardExportAudit()
     {
-        await _audit.LogAsync(CurrentUserId, "Dashboard exported to CSV", "Dashboard", ClientIp);
+        await _audit.LogAsync(CurrentUserId, "Kontrol paneli CSV olarak dışa aktarıldı", "Dashboard", ClientIp);
         return Ok();
     }
 

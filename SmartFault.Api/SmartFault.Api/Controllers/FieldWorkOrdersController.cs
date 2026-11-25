@@ -347,7 +347,7 @@ public class FieldWorkOrdersController : ControllerBase
         await _context.SaveChangesAsync();
 
         await _audit.LogAsync(CurrentUserId,
-            $"Work order {wo.Id} accepted by team '{wo.Team}' (Field)", "WorkOrders", ClientIp);
+            $"{wo.Id} iş emri '{wo.Team}' ekibi tarafından kabul edildi (Saha)", "WorkOrders", ClientIp);
 
         return Ok(new WorkOrderActionResponse { Id = wo.Id, Message = $"{wo.Id} iş emri kabul edildi." });
     }
@@ -400,7 +400,7 @@ public class FieldWorkOrdersController : ControllerBase
             $"{wo.Id}, {wo.Team} tarafından reddedildi — {request.Reason.Label()}.", $"/Operations/WorkOrders?id={wo.Id}");
 
         await _audit.LogAsync(CurrentUserId,
-            $"Work order {wo.Id} rejected by team '{wo.Team}': {request.Reason} — {wo.RejectionNote}", "WorkOrders", ClientIp);
+            $"{wo.Id} iş emri '{wo.Team}' ekibi tarafından reddedildi: {request.Reason.Label()} — {wo.RejectionNote}", "WorkOrders", ClientIp);
 
         return Ok(new WorkOrderActionResponse
         {
@@ -442,7 +442,7 @@ public class FieldWorkOrdersController : ControllerBase
             $"{wo.Id}, {wo.Team} tarafından beklemeye alındı — {request.Reason.Label()}.", $"/Operations/WorkOrders?id={wo.Id}");
 
         await _audit.LogAsync(CurrentUserId,
-            $"Work order {wo.Id} put on hold by team '{wo.Team}': {request.Reason}", "WorkOrders", ClientIp);
+            $"{wo.Id} iş emri '{wo.Team}' ekibi tarafından beklemeye alındı: {request.Reason.Label()}", "WorkOrders", ClientIp);
 
         return Ok(new WorkOrderActionResponse { Id = wo.Id, Message = $"{wo.Id} iş emri beklemeye alındı." });
     }
@@ -476,7 +476,7 @@ public class FieldWorkOrdersController : ControllerBase
         await _context.SaveChangesAsync();
 
         await _audit.LogAsync(CurrentUserId,
-            $"Work order {wo.Id} resumed by team '{wo.Team}' -> {wo.Status}", "WorkOrders", ClientIp);
+            $"{wo.Id} iş emri '{wo.Team}' ekibi tarafından devam ettirildi -> {wo.Status.Label()}", "WorkOrders", ClientIp);
 
         return Ok(new WorkOrderActionResponse { Id = wo.Id, Message = $"{wo.Id} iş emri {wo.Status.Label()} durumuna devam ediyor." });
     }
@@ -522,7 +522,7 @@ public class FieldWorkOrdersController : ControllerBase
                 $"{fault.Id} numaralı arızanız artık: {fault.Status.Label()}.", $"/Customer/Faults/Details/{fault.Id}");
         }
 
-        await _audit.LogAsync(CurrentUserId, $"Work order {wo.Id} advanced to {wo.Status} (Field)", "WorkOrders", ClientIp);
+        await _audit.LogAsync(CurrentUserId, $"{wo.Id} iş emri şu duruma ilerletildi: {wo.Status.Label()} (Saha)", "WorkOrders", ClientIp);
 
         return Ok(new WorkOrderActionResponse { Id = wo.Id, Message = $"{wo.Id} iş emri şu duruma ilerletildi: {wo.Status.Label()}." });
     }
@@ -580,7 +580,7 @@ public class FieldWorkOrdersController : ControllerBase
                 CreatedOn = DateTime.Now
             });
             await _context.SaveChangesAsync();
-            await _audit.LogAsync(CurrentUserId, $"Note added to work order {wo.Id} (Field)", "WorkOrders", ClientIp);
+            await _audit.LogAsync(CurrentUserId, $"{wo.Id} iş emrine not eklendi (Saha)", "WorkOrders", ClientIp);
         }
 
         return Ok(new WorkOrderActionResponse { Id = wo.Id, Message = "" });
@@ -644,7 +644,7 @@ public class FieldWorkOrdersController : ControllerBase
 
         await _context.SaveChangesAsync();
         await _audit.LogAsync(CurrentUserId,
-            $"{urls.Count} field photo(s) added to fault {wo.FaultId} via work order {wo.Id}", "WorkOrders", ClientIp);
+            $"{wo.Id} iş emri üzerinden {wo.FaultId} arızasına {urls.Count} saha fotoğrafı eklendi", "WorkOrders", ClientIp);
 
         return Ok(new WorkOrderActionResponse { Id = wo.Id, Message = "" });
     }

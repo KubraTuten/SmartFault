@@ -72,7 +72,7 @@ public class AuthController : ControllerBase
         if (user is not null && !lockedOut && passwordOk && IsAwaitingEmailConfirmation(user)
             && request.Portal == nameof(Role.Customer))
         {
-            await _audit.LogAsync(user.Id, "Login blocked: email not confirmed", "Auth", ClientIp, success: false);
+            await _audit.LogAsync(user.Id, "Giriş engellendi: e-posta doğrulanmamış", "Auth", ClientIp, success: false);
 
             var problem = new ProblemDetails
             {
@@ -103,14 +103,14 @@ public class AuthController : ControllerBase
                         LockoutDuration.TotalMinutes, MaxFailedLogins, user.Id);
 
                     await _audit.LogAsync(user.Id,
-                        $"Account temporarily locked after {MaxFailedLogins} failed login attempts",
+                        $"{MaxFailedLogins} başarısız giriş denemesi sonrası hesap geçici olarak kilitlendi",
                         "Auth", ClientIp, success: false);
                 }
 
                 await _context.SaveChangesAsync();
             }
 
-            await _audit.LogAsync(user?.Id, $"Failed login attempt ({request.Email})", "Auth", ClientIp, success: false);
+            await _audit.LogAsync(user?.Id, $"Başarısız giriş denemesi ({request.Email})", "Auth", ClientIp, success: false);
 
             _logger.LogWarning("Failed login attempt for portal {Portal}. UserId={UserId}",
                 request.Portal, user?.Id);
@@ -137,7 +137,7 @@ public class AuthController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        await _audit.LogAsync(user.Id, "Successful login", "Auth", ClientIp);
+        await _audit.LogAsync(user.Id, "Başarılı giriş", "Auth", ClientIp);
 
         _logger.LogInformation("Successful login. UserId={UserId} Portal={Portal}", user.Id, request.Portal);
 
@@ -225,7 +225,7 @@ public class AuthController : ControllerBase
 
         var rawToken = await _accountTokens.IssueAsync(user.Id, AccountTokenPurpose.EmailConfirmation);
 
-        await _audit.LogAsync(user.Id, "Account registered (self-service Customer, awaiting email confirmation)", "Auth", ClientIp);
+        await _audit.LogAsync(user.Id, "Müşteri kaydı oluşturuldu (e-posta doğrulaması bekleniyor)", "Auth", ClientIp);
 
         _logger.LogInformation("Self-service customer registration pending email confirmation. UserId={UserId}", user.Id);
 
@@ -235,7 +235,7 @@ public class AuthController : ControllerBase
     // Kayıtlı adresle kayıt denemesi: hesap açılmaz, denetim kaydı yazılır.
     private async Task<RegisterResponse> ExistingAddressAsync(AppUser existing)
     {
-        await _audit.LogAsync(existing.Id, "Registration attempted with an already registered email", "Auth", ClientIp);
+        await _audit.LogAsync(existing.Id, "Kayıtlı bir e-posta adresiyle kayıt denendi", "Auth", ClientIp);
         _logger.LogInformation("Registration attempted with an already registered email. UserId={UserId}", existing.Id);
 
         return new RegisterResponse { Created = false, Email = existing.Email, Name = existing.Name };
@@ -265,7 +265,7 @@ public class AuthController : ControllerBase
         valid.ConsumedOn = now;
         await _context.SaveChangesAsync();
 
-        await _audit.LogAsync(user.Id, "Email confirmed via link (self-service Customer)", "Auth", ClientIp);
+        await _audit.LogAsync(user.Id, "E-posta bağlantıyla doğrulandı (müşteri kaydı)", "Auth", ClientIp);
 
         _logger.LogInformation("Customer email confirmed. UserId={UserId}", user.Id);
 
@@ -289,7 +289,7 @@ public class AuthController : ControllerBase
 
         var rawToken = await _accountTokens.IssueAsync(user.Id, AccountTokenPurpose.EmailConfirmation);
 
-        await _audit.LogAsync(user.Id, "Email confirmation link resent", "Auth", ClientIp);
+        await _audit.LogAsync(user.Id, "E-posta doğrulama bağlantısı yeniden gönderildi", "Auth", ClientIp);
 
         return Ok(new ResendConfirmationResponse { Issued = true, Token = rawToken, Email = user.Email, Name = user.Name });
     }
@@ -373,7 +373,7 @@ public class AuthController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        await _audit.LogAsync(user.Id, "Password changed (self-service)", "Auth", ClientIp);
+        await _audit.LogAsync(user.Id, "Parola kullanıcı tarafından değiştirildi", "Auth", ClientIp);
 
         var (token, expiresAt) = _tokens.CreateToken(user);
 
@@ -421,8 +421,8 @@ public class AuthController : ControllerBase
 
         await _audit.LogAsync(user?.Id,
             response.Purpose == AccountTokenPurpose.EmailConfirmation
-                ? "Password reset requested; email confirmation link sent instead (account awaiting confirmation)"
-                : "Password reset requested",
+                ? "Parola sıfırlama istendi; hesap doğrulama beklediği için doğrulama bağlantısı gönderildi"
+                : "Parola sıfırlama istendi",
             "Auth", ClientIp);
 
         return Ok(response);
@@ -490,8 +490,8 @@ public class AuthController : ControllerBase
 
         await _audit.LogAsync(user.Id,
             request.Purpose == AccountTokenPurpose.Activation
-                ? "Password set via activation link"
-                : "Password reset via email link",
+                ? "Parola aktivasyon bağlantısıyla belirlendi"
+                : "Parola e-posta bağlantısıyla sıfırlandı",
             "Auth", ClientIp);
 
         _logger.LogInformation(
@@ -508,7 +508,7 @@ public class AuthController : ControllerBase
     {
         if (int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId))
         {
-            await _audit.LogAsync(userId, "Logout", "Auth", ClientIp);
+            await _audit.LogAsync(userId, "Çıkış", "Auth", ClientIp);
         }
 
         return Ok();

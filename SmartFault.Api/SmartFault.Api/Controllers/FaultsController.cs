@@ -168,7 +168,7 @@ public class FaultsController : ControllerBase
         await _notifications.NotifyRoleAsync(Role.Operations, "fault", title, body, $"/Operations/Faults/Details/{fault.Id}");
 
         await _audit.LogAsync(userId,
-            isGuest ? $"Guest fault reported: {fault.Id}" : $"Fault reported: {fault.Id}", "Faults", ClientIp);
+            isGuest ? $"Misafir arıza bildirdi: {fault.Id}" : $"Arıza bildirildi: {fault.Id}", "Faults", ClientIp);
 
         return Ok(new FaultWriteResponse { Id = fault.Id });
     }
@@ -438,15 +438,15 @@ public class FaultsController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        await _audit.LogAsync(CurrentUserId, $"Fault edited: {fault.Id}", "Faults", ClientIp);
+        await _audit.LogAsync(CurrentUserId, $"Arıza düzenlendi: {fault.Id}", "Faults", ClientIp);
 
         // Konum gerçekten değiştiyse ayrı bir denetim kaydı yazılır.
         if (fault.Latitude != oldLat || fault.Longitude != oldLng)
         {
             var coordText = fault.Latitude is double cl && fault.Longitude is double cn
                 ? FormattableString.Invariant($"{cl}, {cn}")
-                : "cleared";
-            await _audit.LogAsync(CurrentUserId, $"Fault location updated: {fault.Id} -> {coordText}", "Faults", ClientIp);
+                : "temizlendi";
+            await _audit.LogAsync(CurrentUserId, $"Arıza konumu güncellendi: {fault.Id} -> {coordText}", "Faults", ClientIp);
         }
 
         return Ok(new FaultWriteResponse { Id = fault.Id });
@@ -499,7 +499,7 @@ public class FaultsController : ControllerBase
             }
 
             await _audit.LogAsync(CurrentUserId,
-                $"Team '{team.Name}' assigned to fault {fault.Id} (work order {openOrder.Id} transferred)", "Faults", ClientIp);
+                $"'{team.Name}' ekibi {fault.Id} arızasına atandı ({openOrder.Id} iş emri devredildi)", "Faults", ClientIp);
 
             if (fault.UserId is int transferCustomerId)
             {
@@ -528,7 +528,7 @@ public class FaultsController : ControllerBase
                 $"{team.Name}, {fault.Id} arızasına atandı.", $"/Customer/Faults/Details/{fault.Id}");
         }
 
-        await _audit.LogAsync(CurrentUserId, $"Team '{team.Name}' assigned to fault {fault.Id}", "Faults", ClientIp);
+        await _audit.LogAsync(CurrentUserId, $"'{team.Name}' ekibi {fault.Id} arızasına atandı", "Faults", ClientIp);
 
         return Ok(new WorkOrderActionResponse { Id = fault.Id, Message = $"{team.Name}, {fault.Id} arızasına atandı." });
     }
@@ -552,7 +552,7 @@ public class FaultsController : ControllerBase
                 $"{fault.Id} numaralı arızanız giderildi olarak işaretlendi.", $"/Customer/Faults/Details/{fault.Id}");
         }
 
-        await _audit.LogAsync(CurrentUserId, $"Fault resolved: {fault.Id}", "Faults", ClientIp);
+        await _audit.LogAsync(CurrentUserId, $"Arıza çözüldü: {fault.Id}", "Faults", ClientIp);
 
         return Ok(new FaultWriteResponse { Id = fault.Id });
     }
@@ -620,7 +620,7 @@ public class FaultsController : ControllerBase
         await _context.SaveChangesAsync();
 
         await _audit.LogAsync(userId,
-            $"Service rated for fault {fault.Id}: {fault.Rating}/5", "Faults", ClientIp);
+            $"{fault.Id} arızası için hizmet puanlandı: {fault.Rating}/5", "Faults", ClientIp);
 
         return Ok(new FaultWriteResponse { Id = fault.Id });
     }

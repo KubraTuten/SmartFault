@@ -129,7 +129,7 @@ public class UsersController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        await _audit.LogAsync(CurrentUserId, $"User edited: {request.Email} (Id {id})", "Users", ClientIp);
+        await _audit.LogAsync(CurrentUserId, $"Kullanıcı düzenlendi: {request.Email} (Id {id})", "Users", ClientIp);
 
         return Ok(new UserWriteResponse { Id = user.Id });
     }
@@ -168,7 +168,7 @@ public class UsersController : ControllerBase
         user.Active = !user.Active;
         await _context.SaveChangesAsync();
 
-        await _audit.LogAsync(CurrentUserId, $"User {(user.Active ? "enabled" : "disabled")}: {user.Email}", "Users", ClientIp);
+        await _audit.LogAsync(CurrentUserId, $"Kullanıcı {(user.Active ? "etkinleştirildi" : "pasifleştirildi")}: {user.Email}", "Users", ClientIp);
 
         return Ok(new UserWriteResponse { Id = user.Id });
     }
@@ -196,7 +196,7 @@ public class UsersController : ControllerBase
         _context.Users.Remove(user);
         await _context.SaveChangesAsync();
 
-        await _audit.LogAsync(CurrentUserId, $"User deleted: {user.Email}", "Users", ClientIp);
+        await _audit.LogAsync(CurrentUserId, $"Kullanıcı silindi: {user.Email}", "Users", ClientIp);
 
         return Ok();
     }
@@ -260,7 +260,7 @@ public class UsersController : ControllerBase
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Hesap oluşturulamadı — e-posta az önce alınmış olabilir. Lütfen tekrar deneyin." });
         }
 
-        var response = await IssueAndLogAsync(user, AccountTokenPurpose.Activation, $"User invited: {email} ({request.Role})");
+        var response = await IssueAndLogAsync(user, AccountTokenPurpose.Activation, $"Kullanıcı davet edildi: {email} ({RoleLabel(request.Role)})");
         return Ok(response);
     }
 
@@ -282,7 +282,7 @@ public class UsersController : ControllerBase
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Bu hesap zaten etkin — bunun yerine Şifre Sıfırla'yı kullanın." });
         }
 
-        var response = await IssueAndLogAsync(user, AccountTokenPurpose.Activation, $"Invitation resent: {user.Email}");
+        var response = await IssueAndLogAsync(user, AccountTokenPurpose.Activation, $"Davet yeniden gönderildi: {user.Email}");
         return Ok(response);
     }
 
@@ -302,7 +302,7 @@ public class UsersController : ControllerBase
         // Pending hesapta davet yeniden gönderilir; bu dal SMTP yapılandırmasına bakmaz.
         if (!user.Active && user.EmailConfirmedOn == null)
         {
-            var activationResponse = await IssueAndLogAsync(user, AccountTokenPurpose.Activation, $"Invitation resent: {user.Email}");
+            var activationResponse = await IssueAndLogAsync(user, AccountTokenPurpose.Activation, $"Davet yeniden gönderildi: {user.Email}");
             return Ok(activationResponse);
         }
 
@@ -316,7 +316,7 @@ public class UsersController : ControllerBase
             });
         }
 
-        var response = await IssueAndLogAsync(user, AccountTokenPurpose.PasswordReset, $"Password reset link sent (by admin) for user: {user.Email}");
+        var response = await IssueAndLogAsync(user, AccountTokenPurpose.PasswordReset, $"Yönetici parola sıfırlama bağlantısı gönderdi: {user.Email}");
         return Ok(response);
     }
 
@@ -334,6 +334,15 @@ public class UsersController : ControllerBase
             Purpose = purpose.ToString()
         };
     }
+
+    // Denetim kaydındaki rol adı.
+    private static string RoleLabel(Role role) => role switch
+    {
+        Role.Operations => "Operasyon",
+        Role.Field => "Saha",
+        Role.Customer => "Müşteri",
+        _ => role.ToString()
+    };
 
     // Kendi hesabı mı, yoksa geriye etkin Operations hesabı kalmıyor mu?
     private async Task<bool> WouldLockOutOperationsAsync(AppUser user)

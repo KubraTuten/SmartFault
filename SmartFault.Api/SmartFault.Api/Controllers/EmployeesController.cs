@@ -182,7 +182,7 @@ public class EmployeesController : ControllerBase
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Personel kaydedilemedi. Lütfen tekrar deneyin." });
         }
 
-        await _audit.LogAsync(CurrentUserId, $"Employee created: {employee.Name} (Team: {team})", "Teams", ClientIp);
+        await _audit.LogAsync(CurrentUserId, $"Personel eklendi: {employee.Name} (Ekip: {team})", "Teams", ClientIp);
 
         return Ok(new EmployeeWriteResponse { Id = employee.Id });
     }
@@ -232,7 +232,7 @@ public class EmployeesController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        await _audit.LogAsync(CurrentUserId, $"Employee edited: {employee.Name} (Team: {team})", "Teams", ClientIp);
+        await _audit.LogAsync(CurrentUserId, $"Personel düzenlendi: {employee.Name} (Ekip: {team})", "Teams", ClientIp);
 
         return Ok(new EmployeeWriteResponse { Id = employee.Id });
     }
@@ -257,7 +257,7 @@ public class EmployeesController : ControllerBase
         _context.Employees.Remove(employee);
         await _context.SaveChangesAsync();
 
-        await _audit.LogAsync(CurrentUserId, $"Employee deleted: {employee.Name}", "Teams", ClientIp);
+        await _audit.LogAsync(CurrentUserId, $"Personel silindi: {employee.Name}", "Teams", ClientIp);
 
         return Ok();
     }

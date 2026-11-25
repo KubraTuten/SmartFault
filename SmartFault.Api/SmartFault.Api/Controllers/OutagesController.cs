@@ -213,7 +213,7 @@ public class OutagesController : ControllerBase
             "/Customer/Home/Outages");
 
         await _audit.LogAsync(CurrentUserId,
-            $"Planned outage created: {outage.Id} ({outage.Area}, {outage.StartsOn:yyyy-MM-dd HH:mm})", "Outages", ClientIp);
+            $"Planlı kesinti oluşturuldu: {outage.Id} ({outage.Area}, {outage.StartsOn:yyyy-MM-dd HH:mm})", "Outages", ClientIp);
 
         return Ok(new OutageWriteResponse { Id = outage.Id, Area = outage.Area });
     }
@@ -280,7 +280,7 @@ public class OutagesController : ControllerBase
                 "/Customer/Home/Outages");
         }
 
-        await _audit.LogAsync(CurrentUserId, $"Planned outage edited: {outage.Id}", "Outages", ClientIp);
+        await _audit.LogAsync(CurrentUserId, $"Planlı kesinti düzenlendi: {outage.Id}", "Outages", ClientIp);
 
         return Ok(new OutageWriteResponse { Id = outage.Id, Area = outage.Area });
     }
@@ -330,7 +330,7 @@ public class OutagesController : ControllerBase
             "/Customer/Home/Outages");
 
         await _audit.LogAsync(CurrentUserId,
-            $"Planned outage cancelled: {outage.Id} ({outage.CancellationReason})", "Outages", ClientIp);
+            $"Planlı kesinti iptal edildi: {outage.Id} ({outage.CancellationReason})", "Outages", ClientIp);
 
         return Ok(new OutageWriteResponse { Id = outage.Id, Area = outage.Area });
     }
@@ -354,7 +354,7 @@ public class OutagesController : ControllerBase
         await _context.SaveChangesAsync();
 
         await _audit.LogAsync(CurrentUserId,
-            $"Planned outage deleted: {outage.Id} ({outage.Area})", "Outages", ClientIp);
+            $"Planlı kesinti silindi: {outage.Id} ({outage.Area})", "Outages", ClientIp);
 
         return Ok(new OutageWriteResponse { Id = outage.Id, Area = outage.Area });
     }
@@ -421,7 +421,7 @@ public class OutagesController : ControllerBase
         }
 
         await _audit.LogAsync(CurrentUserId,
-            $"Team '{team.Name}' assigned to planned outage {outage.Id}", "Outages", ClientIp);
+            $"'{team.Name}' ekibi {outage.Id} planlı kesintisine atandı", "Outages", ClientIp);
 
         return Ok(new AssignmentActionResponse { OutageId = outage.Id, TeamName = team.Name });
     }
@@ -462,7 +462,7 @@ public class OutagesController : ControllerBase
         }
 
         await _audit.LogAsync(CurrentUserId,
-            $"Team '{assignment.Team}' removed from planned outage {assignment.OutageId}", "Outages", ClientIp);
+            $"'{assignment.Team}' ekibi {assignment.OutageId} planlı kesintisinden çıkarıldı", "Outages", ClientIp);
 
         return Ok(new AssignmentActionResponse { OutageId = assignment.OutageId, TeamName = assignment.Team });
     }
@@ -528,7 +528,7 @@ public class OutagesController : ControllerBase
         await _context.SaveChangesAsync();
 
         await _audit.LogAsync(CurrentUserId,
-            $"Planned work completed by team '{teamName}' on outage {assignment.OutageId}", "Outages", ClientIp);
+            $"'{teamName}' ekibi {assignment.OutageId} kesintisindeki planlı işi tamamladı", "Outages", ClientIp);
 
         return Ok(new AssignmentActionResponse { OutageId = assignment.OutageId, TeamName = teamName });
     }
