@@ -76,13 +76,15 @@ production'da ortam değişkeniyle (`Jwt__Key`, `Geocoding__ApiKey`, `Email__Use
 # Zorunlu: JWT imzalama anahtarı, en az 32 bayt
 dotnet user-secrets set "Jwt:Key" "<uzun-rastgele-deger>" --project SmartFault.Api/SmartFault.Api
 
-# İsteğe bağlı: geocoding ve SMTP
+# Geocoding (isteğe bağlı) ve SMTP (Development dışında zorunlu)
 dotnet user-secrets set "Geocoding:ApiKey" "<anahtar>" --project SmartFault.Web
 dotnet user-secrets set "Email:UserName" "<kullanici>" --project SmartFault.Web
 dotnet user-secrets set "Email:Password" "<parola>" --project SmartFault.Web
 ```
 
 `Jwt:Key` tanımlı değilse API açılmaz ve nasıl ayarlanacağını söyleyen bir hata verir.
+Development dışındaki ortamlarda `Email:Host` ve `Email:FromAddress` verilmemişse Web de
+açılmaz. Development ortamında SMTP yoksa e-postalar gönderilmez, uygulama loguna yazılır.
 
 ### 4. Arıza kategorileri
 
@@ -113,6 +115,16 @@ dotnet run --project SmartFault.Web                                         # ht
 
 Web, API'ye `SmartFault.Web/appsettings.json` içindeki `Api:BaseUrl` adresinden bağlanır.
 
+**Canlı ortam notu:** API yalnızca Web tarafından, aynı makineden çağrılmak üzere
+tasarlanmıştır. Canlı ortamda API yalnızca loopback adresini dinlemelidir:
+
+```bash
+ASPNETCORE_URLS=http://127.0.0.1:5108
+```
+
+5108 portu güvenlik duvarında dışarıya kapalı tutulmalıdır. API, `X-Client-Ip` başlığını
+yalnızca 127.0.0.1 veya ::1 adresinden gelen isteklerde dikkate alır.
+
 ### 6. İlk Operasyon hesabı
 
 Uygulamada kayıt ekranı yalnızca müşteri hesabı açar. Operasyon ve saha hesaplarını bir
@@ -137,7 +149,7 @@ Bundan sonraki her şey uygulama içinden, Operasyon portalında yapılır:
 - **Ekipler ve personel:** Operasyon > Ekipler ekranından personel eklenir. Personelin ekip adı yazılır; o adla bir ekip yoksa otomatik oluşturulur.
 - **Saha kullanıcıları:** Personel eklenirken e-posta da girilirse o personel için bir saha hesabı davet edilir. Var olan bir personele sonradan hesap açmak için Operasyon > Kullanıcılar ekranında saha rolü seçilip personel bağlanır.
 - **Yeni Operasyon kullanıcıları:** Operasyon > Kullanıcılar ekranından davet edilir.
-- **Aktivasyon:** Davet edilen hesap, davet e-postasındaki bağlantıyla parolasını belirleyip aktifleşir. SMTP ayarlanmamışsa aktivasyon bağlantısı davet sonrasında ekranda gösterilir ve uygulama loguna yazılır.
+- **Aktivasyon:** Davet edilen hesap, davet e-postasındaki bağlantıyla parolasını belirleyip aktifleşir. Development ortamında SMTP ayarlanmamışsa aktivasyon bağlantısı davet sonrasında ekranda gösterilir ve uygulama loguna yazılır.
 
 ## Testler
 

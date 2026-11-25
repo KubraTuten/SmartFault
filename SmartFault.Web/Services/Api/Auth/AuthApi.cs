@@ -106,12 +106,18 @@ public class AuthApi : IAuthApi
     }
 
     public async Task<RegisterApiResult> RegisterAsync(
-        string name, string email, string phone, string password, CancellationToken ct = default)
+        string name, string email, string phone, string password, string clientIp, CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/register")
         {
             Content = JsonContent.Create(new { Name = name, Email = email, Phone = phone, Password = password })
         };
+
+        // API'deki rate limiting son kullanıcı IP'sine göre çalışır.
+        if (!string.IsNullOrEmpty(clientIp))
+        {
+            request.Headers.TryAddWithoutValidation("X-Client-Ip", clientIp);
+        }
 
         const string networkErrorMessage = "Hesap oluşturulamadı. Lütfen bilgilerinizi kontrol edip tekrar deneyin.";
 
@@ -292,12 +298,18 @@ public class AuthApi : IAuthApi
     }
 
     public async Task<SetPasswordApiResult> SetPasswordAsync(
-        string token, AccountTokenPurpose purpose, string newPassword, CancellationToken ct = default)
+        string token, AccountTokenPurpose purpose, string newPassword, string clientIp, CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/set-password")
         {
             Content = JsonContent.Create(new { Token = token, Purpose = purpose.ToString(), NewPassword = newPassword })
         };
+
+        // API'deki rate limiting son kullanıcı IP'sine göre çalışır.
+        if (!string.IsNullOrEmpty(clientIp))
+        {
+            request.Headers.TryAddWithoutValidation("X-Client-Ip", clientIp);
+        }
 
         try
         {

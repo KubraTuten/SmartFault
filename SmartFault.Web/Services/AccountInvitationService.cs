@@ -14,6 +14,7 @@ public class AccountInvitationService : IAccountInvitationService
     private readonly EmailOptions _emailOptions;
     private readonly LinkGenerator _links;
     private readonly IHttpContextAccessor _http;
+    private readonly IWebHostEnvironment _env;
     private readonly ILogger<AccountInvitationService> _logger;
 
     public AccountInvitationService(
@@ -22,6 +23,7 @@ public class AccountInvitationService : IAccountInvitationService
         IOptions<EmailOptions> emailOptions,
         LinkGenerator links,
         IHttpContextAccessor http,
+        IWebHostEnvironment env,
         ILogger<AccountInvitationService> logger)
     {
         _userApi = userApi;
@@ -29,6 +31,7 @@ public class AccountInvitationService : IAccountInvitationService
         _emailOptions = emailOptions.Value;
         _links = links;
         _http = http;
+        _env = env;
         _logger = logger;
     }
 
@@ -104,6 +107,13 @@ public class AccountInvitationService : IAccountInvitationService
     private async Task<InviteResult> SendActivationEmailAsync(AdminIssueResult result, CancellationToken ct)
     {
         var link = BuildLink(result.Token!, AccountTokenPurpose.Activation);
+
+        // Bağlantıyı yöneticiye göstermek yalnızca Development kolaylığıdır.
+        if (!_emailOptions.IsConfigured && !_env.IsDevelopment())
+        {
+            _logger.LogError("SMTP not configured outside Development; activation link for {Email} was not shown.", result.Email);
+            return InviteResult.Fail("Giden e-posta yapılandırılmadığı için aktivasyon bağlantısı gönderilemedi. Sistem yöneticisine başvurun.");
+        }
 
         if (!_emailOptions.IsConfigured)
         {

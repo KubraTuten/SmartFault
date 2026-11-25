@@ -144,12 +144,13 @@ public class FaultApi : IFaultApi
             "Arıza şu anda alınamıyor. Lütfen daha sonra tekrar deneyin.", ct);
     }
 
-    public async Task<FaultLookupResult> TrackAsync(string faultId, IReadOnlyList<string> candidates, CancellationToken ct = default)
+    public async Task<FaultLookupResult> TrackAsync(string faultId, IReadOnlyList<string> candidates, string clientIp, CancellationToken ct = default)
     {
         var query = new List<string> { $"faultId={Uri.EscapeDataString(faultId)}" };
         query.AddRange(candidates.Select(c => $"candidate={Uri.EscapeDataString(c)}"));
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "api/faults/track?" + string.Join("&", query));
+        AddClientIp(request, clientIp);
 
         return await SendLookupRequestAsync(request,
             "Arıza kaydı şu anda alınamıyor. Lütfen daha sonra tekrar deneyin.", ct);
@@ -167,12 +168,13 @@ public class FaultApi : IFaultApi
             "Arıza kaydedilemedi; API'ye şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.", ct);
     }
 
-    public async Task<FaultWriteResult> CreateGuestAsync(CreateFaultRequest request, CancellationToken ct = default)
+    public async Task<FaultWriteResult> CreateGuestAsync(CreateFaultRequest request, string clientIp, CancellationToken ct = default)
     {
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/faults/guest")
         {
             Content = JsonContent.Create(request)
         };
+        AddClientIp(httpRequest, clientIp);
 
         return await SendWriteRequestAsync(httpRequest,
             "Arıza kaydedilemedi; API'ye şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.", ct);
@@ -304,6 +306,15 @@ public class FaultApi : IFaultApi
         {
             _logger.LogError(ex, "Ekip atama API'sine ulaşılamadı. BaseAddress={BaseAddress}", _http.BaseAddress);
             return WorkOrderActionResult.Fail(networkErrorMessage);
+        }
+    }
+
+    // API'deki rate limiting ve denetim kaydı son kullanıcı IP'sine göre çalışır.
+    private static void AddClientIp(HttpRequestMessage request, string clientIp)
+    {
+        if (!string.IsNullOrEmpty(clientIp))
+        {
+            request.Headers.TryAddWithoutValidation("X-Client-Ip", clientIp);
         }
     }
 

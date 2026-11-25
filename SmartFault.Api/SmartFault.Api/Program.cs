@@ -1,9 +1,13 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using SmartFault.Api.Data;
+using SmartFault.Api.Helpers;
 using SmartFault.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -87,6 +91,48 @@ builder.Services.AddScoped<IWorkOrderAssignmentService, WorkOrderAssignmentServi
 // Hesap aktivasyonu/parola sıfırlama token altyapısı.
 builder.Services.AddScoped<IAccountTokenService, AccountTokenService>();
 
+// ---- Rate limiting ----
+// Anonim uçlarda Web'deki politikaların aynısı. Kota, ClientIpResolver'ın verdiği
+// son kullanıcı IP'sine göre tutulur; bağlantı adresine göre tutulsaydı Web'den gelen
+// bütün istekler tek bir 127.0.0.1 kotasını paylaşırdı.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    AddFixedWindowPolicy(options, "login", permitLimit: 20, window: TimeSpan.FromMinutes(5));
+    AddFixedWindowPolicy(options, "register", permitLimit: 20, window: TimeSpan.FromMinutes(5));
+    AddFixedWindowPolicy(options, "password-reset", permitLimit: 15, window: TimeSpan.FromMinutes(15));
+    AddFixedWindowPolicy(options, "guest-report", permitLimit: 5, window: TimeSpan.FromMinutes(10));
+    AddFixedWindowPolicy(options, "guest-track", permitLimit: 20, window: TimeSpan.FromMinutes(5));
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                ((int)retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()
+            .CreateLogger("SmartFault.Api.RateLimiting")
+            .LogWarning("Rate limit rejected {Method} {Path} from {ClientIp}.",
+                context.HttpContext.Request.Method,
+                context.HttpContext.Request.Path,
+                ClientIpResolver.Resolve(context.HttpContext));
+
+        await context.HttpContext.Response.WriteAsJsonAsync(new ProblemDetails
+        {
+            Status = StatusCodes.Status429TooManyRequests,
+            Detail = "Çok fazla istek gönderildi. Lütfen biraz sonra tekrar deneyin."
+        }, cancellationToken);
+    };
+});
+
+static void AddFixedWindowPolicy(RateLimiterOptions options, string name, int permitLimit, TimeSpan window)
+    => options.AddPolicy(name, context => RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey: "ip:" + ClientIpResolver.Resolve(context),
+        factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = window }));
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -101,6 +147,8 @@ if (app.Environment.IsDevelopment())
 // Sıra önemli: önce Authentication, sonra Authorization. Tersi hep 401 döndürür.
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.UseRateLimiter();
 
 app.MapControllers();
 

@@ -33,9 +33,7 @@ public class OutagesController : ControllerBase
     }
 
     // Gerçek son kullanıcı IP'si; Web X-Client-Ip başlığıyla iletir.
-    private string ClientIp => Request.Headers.TryGetValue("X-Client-Ip", out var header) && header.Count > 0
-        ? header[0] ?? ""
-        : HttpContext.Connection.RemoteIpAddress?.ToString() ?? "";
+    private string ClientIp => ClientIpResolver.Resolve(HttpContext);
 
     // Ortak alan doğrulaması — Create ve Edit aynı kuralları kullanır.
     private static string? ValidateInput(string? area, DateTime startsOn, DateTime endsOn, string? publicDescription)

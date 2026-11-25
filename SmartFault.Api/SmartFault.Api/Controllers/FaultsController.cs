@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using SmartFault.Api.Dtos;
 using SmartFault.Api.Data;
@@ -37,17 +38,19 @@ public class FaultsController : ControllerBase
     private int? CurrentUserId =>
         int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
 
-    // Gerçek son kullanıcı IP'si; Web X-Client-Ip başlığıyla iletir.
-    private string ClientIp => Request.Headers.TryGetValue("X-Client-Ip", out var header) && header.Count > 0
-        ? header[0] ?? ""
-        : HttpContext.Connection.RemoteIpAddress?.ToString() ?? "";
+    private string ClientIp => ClientIpResolver.Resolve(HttpContext);
 
     // Arıza bildirim formunun doğrulama kuralları.
     private static string? ValidateInput(CreateFaultRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Id))
+        if (!FaultInputValidator.IsValidFaultId(request.Id))
         {
             return "Geçersiz arıza kimliği.";
+        }
+
+        if (FaultInputValidator.ValidatePhotoUrls(request.Id, request.PhotoUrls) is string photoError)
+        {
+            return photoError;
         }
 
         if (string.IsNullOrWhiteSpace(request.Description))
@@ -102,6 +105,11 @@ public class FaultsController : ControllerBase
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = error });
         }
 
+        if (await _context.Faults.AnyAsync(f => f.Id == request.Id))
+        {
+            return Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Detail = "Bu arıza kimliği zaten kullanılıyor." });
+        }
+
         var category = string.IsNullOrWhiteSpace(request.Category)
             ? null
             : await _context.Categories.FirstOrDefaultAsync(c => c.Name == request.Category);
@@ -130,7 +138,15 @@ public class FaultsController : ControllerBase
         }
 
         _context.Faults.Add(fault);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException) when (_context.Faults.AsNoTracking().Any(f => f.Id == fault.Id))
+        {
+            // Ön kontrolle kayıt arasında aynı kimlik eklendiyse.
+            return Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Detail = "Bu arıza kimliği zaten kullanılıyor." });
+        }
 
         var title = isGuest ? "Yeni arıza bildirildi (Misafir)" : "Yeni arıza bildirildi";
         var body = isGuest
@@ -166,6 +182,7 @@ public class FaultsController : ControllerBase
 
     // UserId hep null; ReporterName boşsa "Guest" kullanılır.
     [AllowAnonymous]
+    [EnableRateLimiting("guest-report")]
     [HttpPost("guest")]
     public async Task<IActionResult> CreateGuest(CreateFaultRequest request)
     {
@@ -346,6 +363,7 @@ public class FaultsController : ControllerBase
 
     // Arıza no + telefon ile arama. Telefon normalizasyonu Web'de yapılır.
     [AllowAnonymous]
+    [EnableRateLimiting("guest-track")]
     [HttpGet("track")]
     public async Task<IActionResult> Track(string faultId, [FromQuery(Name = "candidate")] List<string> candidates)
     {

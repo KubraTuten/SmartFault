@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using SmartFault.Api.Dtos;
 using SmartFault.Api.Data;
@@ -44,11 +45,10 @@ public class AuthController : ControllerBase
     }
 
     // Denetim kaydına yazılacak gerçek son kullanıcı IP'si; Web X-Client-Ip ile iletir.
-    private string ClientIp => Request.Headers.TryGetValue("X-Client-Ip", out var header) && header.Count > 0
-        ? header[0] ?? ""
-        : HttpContext.Connection.RemoteIpAddress?.ToString() ?? "";
+    private string ClientIp => ClientIpResolver.Resolve(HttpContext);
 
     [AllowAnonymous]
+    [EnableRateLimiting("login")]
     [HttpPost("login")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -132,6 +132,7 @@ public class AuthController : ControllerBase
     // Self-servis Customer kaydı. Buradaki kontroller savunma amaçlı, Web zaten doğruluyor.
     // Login ile aynı şekilde JWT üretip döner.
     [AllowAnonymous]
+    [EnableRateLimiting("register")]
     [HttpPost("register")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -282,6 +283,7 @@ public class AuthController : ControllerBase
     // Şifremi unuttum: yalnızca token üretir, e-postayı Web gönderir.
     // Hesap bulunamasa da 200 döner — hesap enumeration'a karşı.
     [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
     [HttpPost("forgot-password")]
     [ProducesResponseType(typeof(ForgotPasswordResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordRequest request)
@@ -322,6 +324,7 @@ public class AuthController : ControllerBase
     // Token'ı yeniden doğrular ve tüketir. Geçersiz token veya politika ihlalinde de
     // 200 döner; sonuç HTTP durumunda değil gövdede taşınır.
     [AllowAnonymous]
+    [EnableRateLimiting("password-reset")]
     [HttpPost("set-password")]
     [ProducesResponseType(typeof(SetPasswordResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> SetPassword(SetPasswordRequest request)

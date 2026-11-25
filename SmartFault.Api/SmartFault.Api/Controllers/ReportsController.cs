@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartFault.Api.Dtos;
 using SmartFault.Api.Data;
 using SmartFault.Api.Enums;
+using SmartFault.Api.Helpers;
 using SmartFault.Api.Services;
 
 namespace SmartFault.Api.Controllers;
@@ -27,9 +28,7 @@ public class ReportsController : ControllerBase
     private int? CurrentUserId =>
         int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
 
-    private string ClientIp => Request.Headers.TryGetValue("X-Client-Ip", out var header) && header.Count > 0
-        ? header[0] ?? ""
-        : HttpContext.Connection.RemoteIpAddress?.ToString() ?? "";
+    private string ClientIp => ClientIpResolver.Resolve(HttpContext);
 
     // Web'in Reports/ExportCsv'sinin kendi denetim kaydı.
     [HttpPost("export/audit")]

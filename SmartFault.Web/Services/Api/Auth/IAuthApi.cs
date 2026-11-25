@@ -17,7 +17,7 @@ public interface IAuthApi
     // Register artık DB'ye değil API'ye erişir. Success/Fail (400, mesaj aynen gösterilir)/
     // ServiceUnavailable.
     Task<RegisterApiResult> RegisterAsync(
-        string name, string email, string phone, string password, CancellationToken ct = default);
+        string name, string email, string phone, string password, string clientIp, CancellationToken ct = default);
 
     // ChangePassword artık DB'ye değil API'ye erişir; başarıda yeni JWT ile çerez tazelenir.
     // Success/NotFound(404)/Fail(400, mesaj aynen gösterilir)/ServiceUnavailable.
@@ -34,7 +34,7 @@ public interface IAuthApi
 
     // SetPassword'un POST adımı: token'ı yeniden doğrular, yeni şifreyi uygular ve tüketir.
     Task<SetPasswordApiResult> SetPasswordAsync(
-        string token, AccountTokenPurpose purpose, string newPassword, CancellationToken ct = default);
+        string token, AccountTokenPurpose purpose, string newPassword, string clientIp, CancellationToken ct = default);
 
     // Logout'un kendi denetim kaydı; başarısız olsa da çıkış işlemi engellenmez.
     Task LogoutAsync(string token, string clientIp, CancellationToken ct = default);

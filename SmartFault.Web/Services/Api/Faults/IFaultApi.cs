@@ -16,13 +16,13 @@ public interface IFaultApi
     Task<FaultLookupResult> GetByIdAsync(string token, string id, CancellationToken ct = default);
 
     // Guest'in arıza takibi — kimliğe değil telefona dayalı.
-    Task<FaultLookupResult> TrackAsync(string faultId, IReadOnlyList<string> candidates, CancellationToken ct = default);
+    Task<FaultLookupResult> TrackAsync(string faultId, IReadOnlyList<string> candidates, string clientIp, CancellationToken ct = default);
 
     // Customer'ın kendi arızasını bildirmesi.
     Task<FaultWriteResult> CreateAsync(string token, CreateFaultRequest request, CancellationToken ct = default);
 
     // Misafirin arıza bildirmesi — kimlik doğrulama yok.
-    Task<FaultWriteResult> CreateGuestAsync(CreateFaultRequest request, CancellationToken ct = default);
+    Task<FaultWriteResult> CreateGuestAsync(CreateFaultRequest request, string clientIp, CancellationToken ct = default);
 
     // Operations'ın arızayı düzenlemesi. Geocoding kararı Web'de verilir — bu
     // metot yalnızca çözülmüş son değerleri gönderir.

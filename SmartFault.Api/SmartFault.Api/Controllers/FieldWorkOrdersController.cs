@@ -6,6 +6,7 @@ using SmartFault.Api.Dtos;
 using SmartFault.Api.Data;
 using SmartFault.Api.Entities;
 using SmartFault.Api.Enums;
+using SmartFault.Api.Helpers;
 using SmartFault.Api.Extensions;
 using SmartFault.Api.Services;
 
@@ -40,9 +41,7 @@ public class FieldWorkOrdersController : ControllerBase
         int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
 
     // Gerçek son kullanıcı IP'si; Web X-Client-Ip başlığıyla iletir.
-    private string ClientIp => Request.Headers.TryGetValue("X-Client-Ip", out var header) && header.Count > 0
-        ? header[0] ?? ""
-        : HttpContext.Connection.RemoteIpAddress?.ToString() ?? "";
+    private string ClientIp => ClientIpResolver.Resolve(HttpContext);
 
     // JWT'deki EmployeeId claim'i üzerinden oturumdaki personel kaydı.
     private async Task<Employee?> CurrentEmployeeAsync()

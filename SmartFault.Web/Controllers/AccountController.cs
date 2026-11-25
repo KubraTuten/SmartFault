@@ -220,7 +220,7 @@ public class AccountController : Controller
         // Kullanıcıya gösterilen hata mesajı API'den aynen gelir.
         var name = $"{firstName} {lastName}".Trim();
 
-        var result = await _authApi.RegisterAsync(name, email, normalizedPhone, password, HttpContext.RequestAborted);
+        var result = await _authApi.RegisterAsync(name, email, normalizedPhone, password, ClientIp, HttpContext.RequestAborted);
 
         if (result.Outcome == RegisterOutcome.ServiceUnavailable)
         {
@@ -414,7 +414,7 @@ public class AccountController : Controller
         }
 
         // Şifre politikası, uygulama ve token tüketimi API'de.
-        var result = await _authApi.SetPasswordAsync(token, purpose, newPassword, HttpContext.RequestAborted);
+        var result = await _authApi.SetPasswordAsync(token, purpose, newPassword, ClientIp, HttpContext.RequestAborted);
 
         if (result.Outcome == SetPasswordOutcome.ServiceUnavailable)
         {

@@ -177,7 +177,7 @@ builder.Services.AddHttpClient<IReportsApi, ReportsApi>(client =>
 });
 
 // E-posta gönderimi. SMTP kimlik bilgileri appsettings'ten değil, ortam değişkeni/user-secrets'tan.
-// Host+FromAddress doluysa gerçek SMTP, aksi halde yalnızca loga yazan LogOnlyEmailSender.
+// Development dışında SMTP zorunludur: aktivasyon/sıfırlama bağlantıları loga veya ekrana düşmemeli.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IAccountInvitationService, AccountInvitationService>();
 
@@ -191,9 +191,16 @@ if (emailOptions.IsConfigured)
 {
     builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 }
-else
+else if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddScoped<IEmailSender, LogOnlyEmailSender>();
+}
+else
+{
+    throw new InvalidOperationException(
+        $"E-posta (SMTP) ayarlanmamis; {builder.Environment.EnvironmentName} ortaminda uygulama SMTP olmadan acilmaz. " +
+        "Email:Host ve Email:FromAddress degerlerini verin (ortam degiskeni: Email__Host, Email__FromAddress; " +
+        "kimlik bilgileri: Email__UserName, Email__Password).");
 }
 
 // Geocoding: adres <-> koordinat çevirisi; sonuçlar bellekte önbeklenir.

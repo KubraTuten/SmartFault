@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using SmartFault.Web.Extensions;
 using SmartFault.Web.Helpers;
 using SmartFault.Web.Models;
 using SmartFault.Web.Models.Enums;
@@ -148,7 +149,7 @@ public class GuestController : Controller
             Latitude = latitude,
             Longitude = longitude,
             PhotoUrls = photoResult.SavedUrls
-        }, HttpContext.RequestAborted);
+        }, HttpContext.GetClientIp(), HttpContext.RequestAborted);
 
         if (!result.Success)
         {
@@ -192,7 +193,7 @@ public class GuestController : Controller
 
         var result = candidates.Count == 0
             ? FaultLookupResult.NotFoundResult()
-            : await _faultApi.TrackAsync(faultId, candidates, HttpContext.RequestAborted);
+            : await _faultApi.TrackAsync(faultId, candidates, HttpContext.GetClientIp(), HttpContext.RequestAborted);
 
         if (result.NotFound)
         {

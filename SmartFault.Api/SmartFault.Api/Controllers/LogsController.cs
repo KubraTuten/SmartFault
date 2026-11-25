@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SmartFault.Api.Dtos;
+using SmartFault.Api.Helpers;
 using SmartFault.Api.Data;
 using SmartFault.Api.Entities;
 using SmartFault.Api.Services;
@@ -32,9 +33,7 @@ public class LogsController : ControllerBase
     private int? CurrentUserId =>
         int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) ? id : null;
 
-    private string ClientIp => Request.Headers.TryGetValue("X-Client-Ip", out var header) && header.Count > 0
-        ? header[0] ?? ""
-        : HttpContext.Connection.RemoteIpAddress?.ToString() ?? "";
+    private string ClientIp => ClientIpResolver.Resolve(HttpContext);
 
     // Modül, başarı durumu ve arama metnine göre filtreli sayfalı liste.
     [HttpGet]
