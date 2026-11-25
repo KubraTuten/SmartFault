@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartFault.Api.Dtos;
 using SmartFault.Api.Data;
 using SmartFault.Api.Enums;
+using SmartFault.Api.Services;
 
 namespace SmartFault.Api.Controllers;
 
@@ -15,10 +16,12 @@ namespace SmartFault.Api.Controllers;
 public class FaultPhotosController : ControllerBase
 {
     private readonly SmartFaultDbContext _context;
+    private readonly IWorkOrderAssignmentService _assignments;
 
-    public FaultPhotosController(SmartFaultDbContext context)
+    public FaultPhotosController(SmartFaultDbContext context, IWorkOrderAssignmentService assignments)
     {
         _context = context;
+        _assignments = assignments;
     }
 
     private int? CurrentUserId =>
@@ -58,7 +61,8 @@ public class FaultPhotosController : ControllerBase
                 return false;
             }
 
-            // Field yalnızca kendi ekibine ait iş emirlerinin fotoğraflarını görebilir.
+            // Field, arızanın bir iş emrinde ana ekip ya da aktif destek ekibiyse fotoğrafları görür.
+            // Kural FieldWorkOrdersController.WorkOrderForCurrentTeamAsync ile aynıdır.
             var teamName = await _context.Employees
                 .Where(e => e.Id == employeeId)
                 .Select(e => e.Team!.Name)
@@ -69,7 +73,20 @@ public class FaultPhotosController : ControllerBase
                 return false;
             }
 
-            return await _context.WorkOrders.AnyAsync(w => w.FaultId == faultId && w.Team == teamName);
+            var workOrders = await _context.WorkOrders
+                .Where(w => w.FaultId == faultId)
+                .Select(w => new { w.Id, w.Team })
+                .ToListAsync();
+
+            foreach (var wo in workOrders)
+            {
+                if (wo.Team == teamName || await _assignments.ActiveRoleForTeamAsync(wo.Id, teamName) is not null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         if (roleClaim == Role.Customer.ToString())
