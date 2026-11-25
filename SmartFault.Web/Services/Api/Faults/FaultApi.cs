@@ -347,9 +347,12 @@ public class FaultApi : IFaultApi
                 message = networkErrorMessage;
             }
 
-            return response.StatusCode == HttpStatusCode.NotFound
-                ? FaultWriteResult.NotFoundResult(message)
-                : FaultWriteResult.Fail(message);
+            return response.StatusCode switch
+            {
+                HttpStatusCode.NotFound => FaultWriteResult.NotFoundResult(message),
+                HttpStatusCode.Conflict => FaultWriteResult.ConflictResult(message),
+                _ => FaultWriteResult.Fail(message)
+            };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

@@ -7,4 +7,8 @@ public record FaultPhotoSaveResult(List<string> SavedUrls, IReadOnlyList<string>
 public interface IFaultPhotoService
 {
     Task<FaultPhotoSaveResult> SaveAsync(string faultId, IReadOnlyList<IFormFile>? photos);
+
+    // API kaydı başarısız olunca diske yazılmış dosyaları temizlemek için.
+    Task DeleteFolderAsync(string faultId);
+    Task DeleteFilesAsync(string faultId, IEnumerable<string> urls);
 }

@@ -38,7 +38,7 @@ public class FaultPhotoService : IFaultPhotoService
 
         if (photos.Count > MaxPhotos)
         {
-            rejected.Add($"You can attach at most {MaxPhotos} photos.");
+            rejected.Add($"En fazla {MaxPhotos} fotoğraf ekleyebilirsiniz.");
         }
 
         // 1. AŞAMA — doğrulama. Tüm dosyalar bellekte okunur ve kontrol edilir.
@@ -52,7 +52,7 @@ public class FaultPhotoService : IFaultPhotoService
                 _logger.LogInformation(
                     "Photo rejected for fault {FaultId}: size {Size} bytes outside allowed range.",
                     faultId, file.Length);
-                rejected.Add($"“{file.FileName}” is empty or larger than 5 MB.");
+                rejected.Add($"“{file.FileName}” boş ya da 5 MB'tan büyük.");
                 continue;
             }
 
@@ -62,7 +62,7 @@ public class FaultPhotoService : IFaultPhotoService
                 _logger.LogInformation(
                     "Photo rejected for fault {FaultId}: extension {Extension} is not allowed.",
                     faultId, ext);
-                rejected.Add($"“{file.FileName}” is not a supported image — only JPG, PNG or WEBP are accepted.");
+                rejected.Add($"“{file.FileName}” desteklenen bir görsel değil; yalnızca JPG, PNG veya WEBP kabul edilir.");
                 continue;
             }
 
@@ -79,7 +79,7 @@ public class FaultPhotoService : IFaultPhotoService
                 _logger.LogWarning(
                     "Photo rejected for fault {FaultId}: content does not match declared type {Extension}.",
                     faultId, ext);
-                rejected.Add($"“{file.FileName}” is not a valid image file.");
+                rejected.Add($"“{file.FileName}” geçerli bir görsel dosyası değil.");
                 continue;
             }
 
@@ -122,6 +122,49 @@ public class FaultPhotoService : IFaultPhotoService
         }
 
         return new FaultPhotoSaveResult(savedUrls, noRejections);
+    }
+
+    // Arızanın bütün fotoğraf klasörü; API kaydı oluşmadığında sahipsiz kalmasın diye.
+    public Task DeleteFolderAsync(string faultId)
+    {
+        var folder = FaultPhotoStorage.FolderFor(_env.ContentRootPath, faultId);
+        try
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogError(ex, "Failed to delete photo folder for fault {FaultId}.", faultId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    // Yalnızca verilen adreslerin dosyaları; klasördeki diğer fotoğraflara dokunulmaz.
+    public Task DeleteFilesAsync(string faultId, IEnumerable<string> urls)
+    {
+        foreach (var url in urls)
+        {
+            var path = FaultPhotoStorage.PhysicalPathFor(_env.ContentRootPath, faultId, url);
+            if (path is null)
+            {
+                continue;
+            }
+
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogError(ex, "Failed to delete photo {Url} for fault {FaultId}.", url, faultId);
+            }
+        }
+
+        return Task.CompletedTask;
     }
 
     private static bool IsJpeg(byte[] h) => h.Length >= 3 && h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF;

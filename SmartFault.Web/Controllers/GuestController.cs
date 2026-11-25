@@ -153,8 +153,17 @@ public class GuestController : Controller
 
         if (!result.Success)
         {
-            // Fotoğraflar diske zaten kaydedildi (API'den önce) — bu adımda
-            // API'ye ulaşılamazsa dosyalar sahipsiz kalabilir, bilerek kabul edildi.
+            // Fotoğraflar API'den önce diske yazıldı; kayıt oluşmadığı için silinir.
+            // 409'da klasör aynı kimlikli başka bir arızaya ait, yalnızca bu istekte yazılanlar silinir.
+            if (result.Conflict)
+            {
+                await _photos.DeleteFilesAsync(faultId, photoResult.SavedUrls);
+            }
+            else
+            {
+                await _photos.DeleteFolderAsync(faultId);
+            }
+
             ModelState.AddModelError(string.Empty, result.ErrorMessage ?? "Arıza kaydedilemedi. Lütfen daha sonra tekrar deneyin.");
             return View(vm);
         }

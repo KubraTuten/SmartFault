@@ -79,11 +79,7 @@
     <div class="col-lg-7">
         @* Arıza fotoğrafı + konum *@
         <div class="card mb-3">
-            @{ var photo = fault.Photos.FirstOrDefault(); }
-            @if (photo != null)
-            {
-                <img src="@Url.Action("Get", "FaultPhotos", new { area = "", id = photo.Id })" class="card-img-top" style="height:14rem;object-fit:cover" alt="@fault.CategoryName">
-            }
+            <partial name="_PhotoGallery" model="fault.Photos" />
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-6"><div class="text-uppercase-label">Öncelik</div><partial name="_PriorityBadge" model="wo.Priority" /></div>
@@ -272,12 +268,12 @@
                     </ul>
                 }
 
-                <form asp-action="SaveNote" asp-route-id="@wo.Id" method="post">
+                <form asp-action="SaveNote" asp-route-id="@wo.Id" method="post" enctype="multipart/form-data">
                     @Html.AntiForgeryToken()
                     <textarea name="note" class="form-control form-control-sm mb-2" rows="2" placeholder="Sahadan bir not ekleyin..."></textarea>
                     <label class="sf-dropzone d-block text-center py-3 mb-2" for="fieldPhotos">
-                        <i class="bi bi-camera fs-5 d-block mb-1"></i><span class="small text-muted">Sahadan fotoğraf ekle</span>
-                        <input id="fieldPhotos" type="file" accept="image/*" capture="environment" multiple hidden>
+                        <i class="bi bi-camera fs-5 d-block mb-1"></i><span class="small text-muted">Sahadan fotoğraf ekle (en fazla 5, JPG/PNG/WEBP, 5 MB)</span>
+                        <input id="fieldPhotos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple hidden>
                     </label>
                     <button type="submit" class="btn btn-outline-secondary btn-sm w-100">Güncellemeyi Kaydet</button>
                 </form>

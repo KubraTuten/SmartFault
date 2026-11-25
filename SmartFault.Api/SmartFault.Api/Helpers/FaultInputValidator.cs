@@ -5,7 +5,9 @@ namespace SmartFault.Api.Helpers;
 // Arıza kimliği ve fotoğraf adresleri Web'de üretilir; API bunları biçim olarak doğrular.
 public static class FaultInputValidator
 {
+    // Tek istekte en fazla; arıza başına toplam sınır ayrı.
     public const int MaxPhotos = 5;
+    public const int MaxPhotosPerFault = 20;
 
     private static readonly Regex FaultIdPattern = new(@"^FLT-[0-9A-F]{8}$", RegexOptions.CultureInvariant);
 

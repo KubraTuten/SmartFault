@@ -114,5 +114,9 @@ public class SmartFaultDbContext : DbContext
 
         // AccountToken.Purpose için aynı gerekçe.
         configurationBuilder.Properties<AccountTokenPurpose>().HaveConversion<string>();
+
+        // FaultPhoto.Source için aynı gerekçe. Varsayılan değer şemada (Web migration'ı) tanımlı;
+        // bu context her eklemede değeri açıkça yazar.
+        configurationBuilder.Properties<PhotoSource>().HaveConversion<string>();
     }
 }

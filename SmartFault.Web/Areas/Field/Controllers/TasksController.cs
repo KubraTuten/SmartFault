@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartFault.Web.Models.Enums;
 using SmartFault.Web.Models.ViewModels.Field;
+using SmartFault.Web.Services;
 using SmartFault.Web.Services.Api;
 
 namespace SmartFault.Web.Areas.Field.Controllers;
@@ -12,10 +13,12 @@ namespace SmartFault.Web.Areas.Field.Controllers;
 public class TasksController : Controller
 {
     private readonly IFieldWorkOrderApi _fieldWorkOrderApi;
+    private readonly IFaultPhotoService _photos;
 
-    public TasksController(IFieldWorkOrderApi fieldWorkOrderApi)
+    public TasksController(IFieldWorkOrderApi fieldWorkOrderApi, IFaultPhotoService photos)
     {
         _fieldWorkOrderApi = fieldWorkOrderApi;
+        _photos = photos;
     }
 
     // Liste API üzerinden; Employee kaydı bulunamazsa (401) Login'e yönlendirilir.
@@ -280,7 +283,7 @@ public class TasksController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveNote(string id, string note)
+    public async Task<IActionResult> SaveNote(string id, string note, List<IFormFile>? photos)
     {
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
@@ -300,8 +303,56 @@ public class TasksController : Controller
         if (!result.Success)
         {
             TempData["TaskError"] = result.Message;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if (photos is { Count: > 0 })
+        {
+            var photoError = await AddFieldPhotosAsync(token, id, photos);
+            if (photoError is not null)
+            {
+                // Not bu noktada kaydedilmiş olabilir; kullanıcı neyin kaydedilip neyin kaydedilmediğini bilmeli.
+                TempData["TaskError"] = string.IsNullOrWhiteSpace(note)
+                    ? $"Fotoğraflar yüklenemedi: {photoError}"
+                    : $"Not kaydedildi ancak fotoğraflar yüklenemedi: {photoError}";
+            }
         }
 
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    // Dosyalar işin arızasının klasörüne yazılır, sonra adresler API'ye bildirilir.
+    // API kaydı başarısız olursa yalnızca bu istekte yazılan dosyalar silinir.
+    // Başarıda null, aksi hâlde yalnızca gerekçe döner (ön eki çağıran ekler).
+    private async Task<string?> AddFieldPhotosAsync(string token, string id, IReadOnlyList<IFormFile> photos)
+    {
+        // Yetki kontrolü de bu çağrıda: başka ekibin işi NotFound döner.
+        var detail = await _fieldWorkOrderApi.GetDetailsAsync(token, id, HttpContext.RequestAborted);
+        if (detail.Detail is null)
+        {
+            return detail.ErrorMessage ?? "Görev bilgisi alınamadı.";
+        }
+
+        var faultId = detail.Detail.Order.FaultId;
+        var saved = await _photos.SaveAsync(faultId, photos);
+        if (saved.Rejected.Count > 0)
+        {
+            return string.Join(" ", saved.Rejected);
+        }
+        if (saved.SavedUrls.Count == 0)
+        {
+            return "Dosyalar diske yazılamadı. Lütfen tekrar deneyin.";
+        }
+
+        var added = await _fieldWorkOrderApi.AddPhotosAsync(token, id, saved.SavedUrls, HttpContext.RequestAborted);
+        if (added.Success)
+        {
+            return null;
+        }
+
+        await _photos.DeleteFilesAsync(faultId, saved.SavedUrls);
+        return added.NotFound
+            ? "Bu görev ekibinize ait değil."
+            : added.Message;
     }
 }

@@ -172,6 +172,10 @@ public class FieldWorkOrderApi : IFieldWorkOrderApi
         SendActionRequestAsync(token, $"api/workorders/field/{Uri.EscapeDataString(id)}/notes", ct,
             new AddWorkOrderNoteRequest { Note = note });
 
+    public Task<WorkOrderActionResult> AddPhotosAsync(string token, string id, IReadOnlyList<string> photoUrls, CancellationToken ct = default) =>
+        SendActionRequestAsync(token, $"api/workorders/field/{Uri.EscapeDataString(id)}/photos", ct,
+            new { PhotoUrls = photoUrls });
+
     // Ortak yanıt okuma mantığı; 401 burada ayrı bir NoEmployee sonucuna okunur.
     private async Task<WorkOrderActionResult> SendActionRequestAsync(string token, string url, CancellationToken ct, object? requestBody = null)
     {

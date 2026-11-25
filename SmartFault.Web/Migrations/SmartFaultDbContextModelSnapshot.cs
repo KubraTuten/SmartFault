@@ -268,6 +268,15 @@ namespace SmartFault.Web.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("nvarchar(max)")
+                        .HasDefaultValue("Reporter");
+
+                    b.Property<int?>("UploadedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("UploadedOn")
                         .HasColumnType("datetime2");
 

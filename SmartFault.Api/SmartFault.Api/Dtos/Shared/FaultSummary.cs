@@ -40,6 +40,9 @@ public class FaultPhotoSummary
     public int Id { get; set; }
     public string Url { get; set; } = "";
     public DateTime UploadedOn { get; set; }
+
+    // "Reporter" veya "Field".
+    public string Source { get; set; } = "";
 }
 
 public class AiAnalysisSummary

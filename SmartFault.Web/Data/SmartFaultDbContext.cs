@@ -43,6 +43,7 @@ public class SmartFaultDbContext : DbContext
         configurationBuilder.Properties<AssignmentRole>().HaveConversion<string>();
         configurationBuilder.Properties<AssignmentEndReason>().HaveConversion<string>();
         configurationBuilder.Properties<AccountTokenPurpose>().HaveConversion<string>();
+        configurationBuilder.Properties<PhotoSource>().HaveConversion<string>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -85,6 +86,12 @@ public class SmartFaultDbContext : DbContext
             .WithOne()
             .HasForeignKey(p => p.FaultId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Mevcut fotoğraflar migration'da 'Reporter' alır. UploadedByUserId'ye bilerek FK yok:
+        // kullanıcı silinse de fotoğrafı kimin yüklediği kaydı kalır.
+        modelBuilder.Entity<FaultPhoto>()
+            .Property(p => p.Source)
+            .HasDefaultValue(PhotoSource.Reporter);
 
         // Employee silinirse iş emrindeki EmployeeId null olur.
         modelBuilder.Entity<WorkOrder>()

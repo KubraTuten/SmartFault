@@ -34,4 +34,7 @@ public interface IFieldWorkOrderApi
 
     // Göreve bir günlük notu ekler. Destek ekip de erişebilir.
     Task<WorkOrderActionResult> SaveNoteAsync(string token, string id, string? note, CancellationToken ct = default);
+
+    // Web'de kaydedilmiş saha fotoğraflarının adreslerini işin arızasına ekler. Destek ekip de erişebilir.
+    Task<WorkOrderActionResult> AddPhotosAsync(string token, string id, IReadOnlyList<string> photoUrls, CancellationToken ct = default);
 }

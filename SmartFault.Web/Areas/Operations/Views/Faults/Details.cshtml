@@ -40,11 +40,7 @@
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="card mb-3">
-            @{ var photo = Model.Photos.FirstOrDefault(); }
-            @if (photo != null)
-            {
-                <img src="@Url.Action("Get", "FaultPhotos", new { area = "", id = photo.Id })" class="card-img-top" style="height:15rem;object-fit:cover" alt="@Model.CategoryName">
-            }
+            <partial name="_PhotoGallery" model="Model.Photos" />
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-6 col-sm-4"><div class="text-uppercase-label">Arıza No</div><div class="cell-id">@Model.Id</div></div>

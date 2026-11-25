@@ -208,11 +208,12 @@ public class FaultsController : ControllerBase
         ReporterPhone = f.ReporterPhone,
         Rating = f.Rating,
         RatingComment = f.RatingComment,
-        Photos = f.Photos.Select(p => new FaultPhotoSummary
+        Photos = f.Photos.OrderBy(p => p.Id).Select(p => new FaultPhotoSummary
         {
             Id = p.Id,
             Url = p.Url,
-            UploadedOn = p.UploadedOn
+            UploadedOn = p.UploadedOn,
+            Source = p.Source.ToString()
         }).ToList(),
         Ai = f.Ai == null ? null : new AiAnalysisSummary
         {

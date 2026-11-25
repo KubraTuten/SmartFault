@@ -1,0 +1,92 @@
+@model IReadOnlyList<FaultPhotoApiModel>
+@*
+    Arıza fotoğraf galerisi: büyük ilk fotoğraf, altında küçük resimler ve sayı.
+    Tıklama yalnızca data-bs-* ile çalışır (CSP satır içi script'e izin vermez):
+    dıştaki düğme modalı açar, içteki resim carousel'i o sıraya götürür.
+*@
+@if (Model.Count > 0)
+{
+    var total = Model.Count;
+
+    string SourceLabel(string? source) => source switch
+    {
+        "Field" => "Sahadan",
+        "Reporter" => "Bildirenden",
+        _ => ""
+    };
+
+    string PhotoUrl(FaultPhotoApiModel p) => Url.Action("Get", "FaultPhotos", new { area = "", id = p.Id })!;
+
+    <div class="sf-photo-gallery">
+        <button type="button" class="d-block w-100 p-0 border-0 bg-transparent position-relative"
+                data-bs-toggle="modal" data-bs-target="#faultPhotoModal" aria-label="Fotoğrafları büyük göster">
+            <img src="@PhotoUrl(Model[0])" loading="lazy" class="card-img-top" style="height:15rem;object-fit:cover"
+                 alt="Arıza fotoğrafı 1 / @total" data-bs-target="#faultPhotoCarousel" data-bs-slide-to="0">
+            @if (SourceLabel(Model[0].Source) is { Length: > 0 } firstLabel)
+            {
+                <span class="badge text-bg-dark bg-opacity-75 position-absolute top-0 start-0 m-2">@firstLabel</span>
+            }
+        </button>
+
+        <div class="d-flex align-items-center gap-2 px-3 pt-2">
+            <span class="small text-muted text-nowrap"><i class="bi bi-images me-1"></i>@total fotoğraf</span>
+            @if (total > 1)
+            {
+                <div class="d-flex gap-2 overflow-auto">
+                    @for (var i = 1; i < total; i++)
+                    {
+                        var p = Model[i];
+                        <button type="button" class="p-0 border-0 bg-transparent position-relative flex-shrink-0"
+                                data-bs-toggle="modal" data-bs-target="#faultPhotoModal" aria-label="Fotoğraf @(i + 1) / @total">
+                            <img src="@PhotoUrl(p)" loading="lazy" class="rounded border" style="width:4rem;height:3rem;object-fit:cover"
+                                 alt="Arıza fotoğrafı @(i + 1) / @total" data-bs-target="#faultPhotoCarousel" data-bs-slide-to="@i">
+                            @if (SourceLabel(p.Source) == "Sahadan")
+                            {
+                                <span class="badge text-bg-primary position-absolute bottom-0 start-0" style="font-size:.55rem">Sahadan</span>
+                            }
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="modal fade" id="faultPhotoModal" tabindex="-1" aria-label="Arıza fotoğrafları" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content bg-dark">
+                <div class="modal-header border-0 py-2">
+                    <span class="small text-white-50">Arıza fotoğrafları (@total)</span>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body p-0">
+                    <div id="faultPhotoCarousel" class="carousel slide" data-bs-interval="false">
+                        <div class="carousel-inner">
+                            @for (var i = 0; i < total; i++)
+                            {
+                                var p = Model[i];
+                                <div class="carousel-item @(i == 0 ? "active" : "")">
+                                    <img src="@PhotoUrl(p)" loading="lazy" class="d-block w-100" style="max-height:75vh;object-fit:contain"
+                                         alt="Arıza fotoğrafı @(i + 1) / @total">
+                                    <div class="text-center small text-white-50 py-2">
+                                        @(i + 1) / @total@(SourceLabel(p.Source) is { Length: > 0 } label ? " · " + label : "") · @p.UploadedOn.ToString("d MMM yyyy HH:mm")
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        @if (total > 1)
+                        {
+                            <button class="carousel-control-prev" type="button" data-bs-target="#faultPhotoCarousel" data-bs-slide="prev">
+                                <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                                <span class="visually-hidden">Önceki</span>
+                            </button>
+                            <button class="carousel-control-next" type="button" data-bs-target="#faultPhotoCarousel" data-bs-slide="next">
+                                <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                                <span class="visually-hidden">Sonraki</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}

@@ -179,11 +179,12 @@ public class FieldWorkOrdersController : ControllerBase
         ReporterPhone = f.ReporterPhone,
         Rating = f.Rating,
         RatingComment = f.RatingComment,
-        Photos = f.Photos.Select(p => new FaultPhotoSummary
+        Photos = f.Photos.OrderBy(p => p.Id).Select(p => new FaultPhotoSummary
         {
             Id = p.Id,
             Url = p.Url,
-            UploadedOn = p.UploadedOn
+            UploadedOn = p.UploadedOn,
+            Source = p.Source.ToString()
         }).ToList(),
         Ai = f.Ai == null ? null : new AiAnalysisSummary
         {
@@ -581,6 +582,69 @@ public class FieldWorkOrdersController : ControllerBase
             await _context.SaveChangesAsync();
             await _audit.LogAsync(CurrentUserId, $"Note added to work order {wo.Id} (Field)", "WorkOrders", ClientIp);
         }
+
+        return Ok(new WorkOrderActionResponse { Id = wo.Id, Message = "" });
+    }
+
+    // Sahadan fotoğraf: dosyalar Web'de kaydedilir, burada yalnızca adresler kayda geçer.
+    // Adresler iş emrinin bağlı olduğu arızanın klasörünü göstermelidir.
+    [HttpPost("{id}/photos")]
+    public async Task<IActionResult> AddPhotos(string id, AddFieldPhotosRequest request)
+    {
+        var employee = await CurrentEmployeeAsync();
+        if (employee == null)
+        {
+            return Unauthorized();
+        }
+
+        var wo = await WorkOrderForCurrentTeamAsync(id, employee);
+        if (wo == null)
+        {
+            return NotFound();
+        }
+
+        var urls = request.PhotoUrls ?? new List<string>();
+        if (urls.Count == 0)
+        {
+            return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "En az bir fotoğraf gönderilmelidir." });
+        }
+
+        if (FaultInputValidator.ValidatePhotoUrls(wo.FaultId, urls) is string photoError)
+        {
+            return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = photoError });
+        }
+
+        if (urls.Distinct().Count() != urls.Count)
+        {
+            return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Aynı fotoğraf birden fazla kez gönderildi." });
+        }
+
+        var existing = await _context.FaultPhotos.CountAsync(p => p.FaultId == wo.FaultId);
+        if (existing + urls.Count > FaultInputValidator.MaxPhotosPerFault)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Detail = $"Bir arızaya en fazla {FaultInputValidator.MaxPhotosPerFault} fotoğraf eklenebilir; şu anda {existing} fotoğraf var."
+            });
+        }
+
+        var now = DateTime.Now;
+        foreach (var url in urls)
+        {
+            _context.FaultPhotos.Add(new FaultPhoto
+            {
+                FaultId = wo.FaultId,
+                Url = url,
+                UploadedOn = now,
+                Source = PhotoSource.Field,
+                UploadedByUserId = CurrentUserId
+            });
+        }
+
+        await _context.SaveChangesAsync();
+        await _audit.LogAsync(CurrentUserId,
+            $"{urls.Count} field photo(s) added to fault {wo.FaultId} via work order {wo.Id}", "WorkOrders", ClientIp);
 
         return Ok(new WorkOrderActionResponse { Id = wo.Id, Message = "" });
     }

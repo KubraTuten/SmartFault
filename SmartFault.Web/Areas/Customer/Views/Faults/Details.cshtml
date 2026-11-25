@@ -51,11 +51,7 @@
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="card">
-            @{ var photo = Model.Photos.FirstOrDefault(); }
-            @if (photo != null)
-            {
-                <img src="@Url.Action("Get", "FaultPhotos", new { area = "", id = photo.Id })" class="card-img-top" style="height:16rem;object-fit:cover" alt="@Model.CategoryName">
-            }
+            <partial name="_PhotoGallery" model="Model.Photos" />
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-6 col-sm-4"><div class="text-uppercase-label">Referans</div><div class="cell-id">@Model.Id</div></div>

@@ -92,20 +92,25 @@
             const errors = [];
 
             if (files.length > MAX_FILES) {
-                errors.push("You can attach at most " + MAX_FILES + " photos.");
+                errors.push("En fazla " + MAX_FILES + " fotoğraf ekleyebilirsiniz.");
             }
             files.forEach(function (file) {
                 const ext = (file.name.split(".").pop() || "").toLowerCase();
                 const looksImage = file.type.indexOf("image/") === 0 || ALLOWED_EXT.indexOf(ext) !== -1;
                 if (!looksImage || ALLOWED_EXT.indexOf(ext) === -1) {
-                    errors.push("“" + file.name + "” is not a supported image — only JPG, PNG or WEBP are accepted.");
+                    errors.push("“" + file.name + "” desteklenen bir görsel değil; yalnızca JPG, PNG veya WEBP kabul edilir.");
                 } else if (file.size > MAX_BYTES) {
-                    errors.push("“" + file.name + "” is larger than 5 MB.");
+                    errors.push("“" + file.name + "” 5 MB'tan büyük.");
                 }
             });
 
             photoOk = errors.length === 0;
-            msg.innerHTML = errors.map(function (e) { return "<div>" + e + "</div>"; }).join("");
+            // Dosya adı kullanıcıdan gelir; HTML olarak değil metin olarak yazılır.
+            msg.replaceChildren.apply(msg, errors.map(function (e) {
+                const line = document.createElement("div");
+                line.textContent = e;
+                return line;
+            }));
             msg.style.display = photoOk ? "none" : "";
             photoInput.classList.toggle("is-invalid", !photoOk);
             return photoOk;
@@ -120,7 +125,7 @@
                 const url = URL.createObjectURL(file);
                 const col = document.createElement("div");
                 col.className = "col-4 col-sm-3";
-                col.innerHTML = '<img src="' + url + '" class="img-fluid rounded border" alt="fault photo">';
+                col.innerHTML = '<img src="' + url + '" class="img-fluid rounded border" alt="Seçilen fotoğraf">';
                 preview.appendChild(col);
             });
         }
