@@ -78,10 +78,12 @@ public class FaultsController : ControllerBase
             return "Telefon numarası zorunludur.";
         }
 
-        if (request.ReporterPhone.Length > InputLimits.Phone)
+        // Geçerliyse kaydedilecek değer normalize edilmiş E.164 hâliyle değiştirilir.
+        if (!PhoneNumber.TryNormalize(null, request.ReporterPhone, out var reporterPhone, out var phoneError))
         {
-            return "Telefon numarası çok uzun.";
+            return phoneError;
         }
+        request.ReporterPhone = reporterPhone;
 
         if (!string.IsNullOrEmpty(request.ReporterName) && request.ReporterName.Length > InputLimits.Name)
         {

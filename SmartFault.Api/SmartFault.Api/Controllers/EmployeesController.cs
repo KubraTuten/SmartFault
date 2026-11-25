@@ -154,12 +154,17 @@ public class EmployeesController : ControllerBase
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Bir veya daha fazla alan çok uzun." });
         }
 
+        if (!PhoneNumber.TryNormalize(null, request.Phone, out var phone, out var phoneError))
+        {
+            return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = phoneError });
+        }
+
         var employee = new Employee
         {
             Name = name,
             TeamId = await GetOrCreateTeamIdAsync(team),
             RoleTitle = roleTitle,
-            Phone = request.Phone,
+            Phone = phone,
             Status = EmployeeStatus.Available,
             ActiveOrders = 0,
             CompletedOrders = 0
@@ -206,10 +211,15 @@ public class EmployeesController : ControllerBase
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Bir veya daha fazla alan çok uzun." });
         }
 
+        if (!PhoneNumber.TryNormalize(null, request.Phone, out var phone, out var phoneError))
+        {
+            return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = phoneError });
+        }
+
         employee.Name = name;
         employee.TeamId = await GetOrCreateTeamIdAsync(team);
         employee.RoleTitle = roleTitle;
-        employee.Phone = request.Phone;
+        employee.Phone = phone;
         employee.Status = request.Status;
 
         // Bağlı login hesabı varsa adı/telefonu senkron tutar.
@@ -217,7 +227,7 @@ public class EmployeesController : ControllerBase
         if (linkedUser != null)
         {
             linkedUser.Name = name;
-            linkedUser.Phone = request.Phone;
+            linkedUser.Phone = phone;
         }
 
         await _context.SaveChangesAsync();

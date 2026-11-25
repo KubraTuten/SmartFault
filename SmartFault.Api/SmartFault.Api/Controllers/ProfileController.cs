@@ -74,8 +74,13 @@ public class ProfileController : ControllerBase
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Bir veya daha fazla alan çok uzun." });
         }
 
+        if (!PhoneNumber.TryNormalize(null, request.Phone, out var phone, out var phoneError))
+        {
+            return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = phoneError });
+        }
+
         user.Name = name;
-        user.Phone = request.Phone;
+        user.Phone = phone;
 
         await _context.SaveChangesAsync();
 

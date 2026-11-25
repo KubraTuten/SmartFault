@@ -174,6 +174,12 @@ public class AuthController : ControllerBase
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Bir veya daha fazla alan çok uzun." });
         }
 
+        // Telefon E.164'e normalize edilir; geçersizse kayıt açılmaz.
+        if (!PhoneNumber.TryNormalize(null, phone, out var normalizedPhone, out var phoneError))
+        {
+            return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = phoneError });
+        }
+
         if (!PasswordPolicy.Validate(password, email, name, out var policyError))
         {
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = policyError });
@@ -191,7 +197,7 @@ public class AuthController : ControllerBase
         {
             Name = name,
             Email = email,
-            Phone = phone,
+            Phone = normalizedPhone,
             PasswordHash = PasswordHasher.Hash(password),
             Role = Role.Customer,
             Active = false,

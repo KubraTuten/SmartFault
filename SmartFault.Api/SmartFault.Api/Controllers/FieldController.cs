@@ -162,14 +162,19 @@ public class FieldController : ControllerBase
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Bir veya daha fazla alan çok uzun." });
         }
 
+        if (!PhoneNumber.TryNormalize(null, request.Phone, out var phone, out var phoneError))
+        {
+            return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = phoneError });
+        }
+
         employee.Name = name;
-        employee.Phone = request.Phone;
+        employee.Phone = phone;
 
         var linkedUser = await _context.Users.FirstOrDefaultAsync(u => u.EmployeeId == employee.Id);
         if (linkedUser != null)
         {
             linkedUser.Name = name;
-            linkedUser.Phone = request.Phone;
+            linkedUser.Phone = phone;
         }
 
         await _context.SaveChangesAsync();

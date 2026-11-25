@@ -216,6 +216,11 @@ public class UsersController : ControllerBase
             return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Bu e-postaya sahip bir hesap zaten var." });
         }
 
+        if (!PhoneNumber.TryNormalize(null, request.Phone, out var phone, out var phoneError))
+        {
+            return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = phoneError });
+        }
+
         if (request.Role == Role.Field)
         {
             if (request.EmployeeId is null)
@@ -233,7 +238,7 @@ public class UsersController : ControllerBase
         {
             Name = name,
             Email = email,
-            Phone = request.Phone ?? "",
+            Phone = phone,
             Role = request.Role,
             Active = false,               // aktivasyon bağlantısı tamamlanınca true olur
             LastActive = null,
