@@ -90,12 +90,6 @@ public class FaultsController : ControllerBase
             return "İsim çok uzun.";
         }
 
-        // "Diğer" seçildiğinde arızanın açıklanabilmesi için yeterli bilgi istenir.
-        if (request.Category == FaultCategory.Other && request.Description.Trim().Length < 20)
-        {
-            return $"\"{FaultCategory.Other}\" kategorisini seçtiğinizde arızayı daha ayrıntılı (en az bir cümle) açıklayın.";
-        }
-
         return null;
     }
 
@@ -112,16 +106,32 @@ public class FaultsController : ControllerBase
             return Conflict(new ProblemDetails { Status = StatusCodes.Status409Conflict, Detail = "Bu arıza kimliği zaten kullanılıyor." });
         }
 
+        // Kategorisiz kayıt açılmaz: kategori boşsa ya da tabloda yoksa 400.
         var category = string.IsNullOrWhiteSpace(request.Category)
             ? null
             : await _context.Categories.FirstOrDefaultAsync(c => c.Name == request.Category);
+        if (category == null)
+        {
+            return BadRequest(new ProblemDetails { Status = StatusCodes.Status400BadRequest, Detail = "Geçersiz kategori" });
+        }
+
+        // "Diğer" seçildiğinde arızanın açıklanabilmesi için yeterli bilgi istenir. Kategori aranırken
+        // büyük/küçük harf ayrımı yapılmadığından kural istekteki metne değil bulunan kategoriye bakar.
+        if (category.Name == FaultCategory.Other && request.Description!.Trim().Length < 20)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Detail = $"\"{FaultCategory.Other}\" kategorisini seçtiğinizde arızayı daha ayrıntılı (en az bir cümle) açıklayın."
+            });
+        }
 
         var fault = new Fault
         {
             Id = request.Id,
             ReportedOn = DateTime.Now,
             UserId = userId,
-            CategoryId = category?.Id,
+            CategoryId = category.Id,
             // ValidateInput yukarıda null/boşluk olmadığını zaten doğruladı.
             Description = request.Description!.Trim(),
             Address = request.Address!.Trim(),
@@ -152,8 +162,8 @@ public class FaultsController : ControllerBase
 
         var title = isGuest ? "Yeni arıza bildirildi (Misafir)" : "Yeni arıza bildirildi";
         var body = isGuest
-            ? $"{fault.Id} · {category?.Name ?? "Kategorisiz"} · {fault.Address}"
-            : $"{fault.Id} · {category?.Name ?? "Kategorisiz"} · bildiren: {fault.ReporterName}";
+            ? $"{fault.Id} · {category.Name} · {fault.Address}"
+            : $"{fault.Id} · {category.Name} · bildiren: {fault.ReporterName}";
 
         await _notifications.NotifyRoleAsync(Role.Operations, "fault", title, body, $"/Operations/Faults/Details/{fault.Id}");
 
