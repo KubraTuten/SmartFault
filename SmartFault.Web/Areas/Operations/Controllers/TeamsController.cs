@@ -130,7 +130,9 @@ public class TeamsController : Controller
 
             if (!inviteResult.Ok)
             {
-                TempData["TeamsError"] = $"Personel kaydedildi ama giriş hesabı oluşturulamadı — {inviteResult.Message}";
+                TempData["TeamsError"] = inviteResult.AccountCreated
+                    ? $"Personel kaydedildi. {inviteResult.Message}"
+                    : $"Personel kaydedildi ama giriş hesabı oluşturulamadı — {inviteResult.Message}";
                 return RedirectToAction(nameof(Index));
             }
 

@@ -137,7 +137,16 @@ public class AccountInvitationService : IAccountInvitationService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to send activation email to {Email}.", result.Email);
+
             // Hesap + token duruyor; yönetici "Daveti yeniden gönder" ile tekrar deneyebilir.
+            // Bağlantıyı yöneticiye göstermek yalnızca Development kolaylığıdır.
+            if (!_env.IsDevelopment())
+            {
+                return InviteResult.SendFailed(
+                    $"Aktivasyon e-postası {result.Email} adresine gönderilemedi; hesap etkinleştirilmeyi bekliyor. " +
+                    "Kullanıcılar ekranındaki \"Aktivasyon davetini yeniden gönder\" düğmesiyle tekrar göndermeyi deneyin.");
+            }
+
             return InviteResult.WithLink(
                 $"Hesap oluşturuldu ancak aktivasyon e-postası gönderilemedi. \"Daveti yeniden gönder\"i kullanın veya bu tek kullanımlık bağlantıyı doğrudan {result.Email} adresine iletin:",
                 link);
@@ -158,8 +167,9 @@ public class AccountInvitationService : IAccountInvitationService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to send admin-initiated reset email to {Email}.", result.Email);
+            // Sıfırlama bağlantısı hiçbir ortamda yöneticiye gösterilmez.
             return InviteResult.Fail(
-                $"Sıfırlama bağlantısı {result.Email} adresine e-postalanamadı. SMTP ayarlarını kontrol edip tekrar deneyin.");
+                $"Şifre sıfırlama e-postası {result.Email} adresine gönderilemedi. \"Şifre sıfırlama bağlantısı gönder\" düğmesiyle tekrar göndermeyi deneyin.");
         }
 
         return InviteResult.Success($"{result.Email} adresine bir şifre sıfırlama bağlantısı gönderildi.");

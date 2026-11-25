@@ -23,10 +23,12 @@ public interface IAccountInvitationService
         int userId, int? byUserId, string clientIp, CancellationToken ct = default);
 }
 
-// Ok=true ve ActivationLinkForDisplay doluysa e-posta gönderilemedi, bağlantı ekranda gösterilir.
-public record InviteResult(bool Ok, string Message, string? ActivationLinkForDisplay = null)
+// Ok=true ve ActivationLinkForDisplay doluysa e-posta gönderilemedi, bağlantı ekranda gösterilir (yalnızca Development).
+// Ok=false ve AccountCreated=true: hesap oluştu ama e-posta gitmedi; "Aktivasyon davetini yeniden gönder" ile tekrar denenir.
+public record InviteResult(bool Ok, string Message, string? ActivationLinkForDisplay = null, bool AccountCreated = false)
 {
     public static InviteResult Success(string message) => new(true, message);
     public static InviteResult WithLink(string message, string link) => new(true, message, link);
     public static InviteResult Fail(string message) => new(false, message);
+    public static InviteResult SendFailed(string message) => new(false, message, AccountCreated: true);
 }

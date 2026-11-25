@@ -198,8 +198,8 @@ else if (builder.Environment.IsDevelopment())
 else
 {
     throw new InvalidOperationException(
-        $"E-posta (SMTP) ayarlanmamis; {builder.Environment.EnvironmentName} ortaminda uygulama SMTP olmadan acilmaz. " +
-        "Email:Host ve Email:FromAddress degerlerini verin (ortam degiskeni: Email__Host, Email__FromAddress; " +
+        $"E-posta (SMTP) ayarlanmamış; {builder.Environment.EnvironmentName} ortamında uygulama SMTP olmadan açılmaz. " +
+        "Email:Host ve Email:FromAddress değerlerini verin (ortam değişkeni: Email__Host, Email__FromAddress; " +
         "kimlik bilgileri: Email__UserName, Email__Password).");
 }
 
