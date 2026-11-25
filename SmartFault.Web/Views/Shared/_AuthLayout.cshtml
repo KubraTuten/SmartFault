@@ -1,0 +1,29 @@
+@*
+    Giriş yapmamış kullanıcı sayfalarının ortak iskeleti (giriş, kayıt, parola, misafir, hata sayfaları).
+    Bütün dosyalar yereldir (wwwroot/lib, wwwroot/img); CDN kullanılmaz.
+    Sayfa ayarları:
+      ViewData["Title"]     sekme başlığı (" · SmartFault" eklenir)
+      ViewData["BodyStyle"] <body> için satır içi stil; boşsa öznitelik yazılmaz
+      ViewData["WebFonts"]  false ise IBM Plex Sans / JetBrains Mono yüklenmez (eski görünüm korunur)
+    Bölümler: "Head" (<head> sonuna), "Scripts" (<body> sonuna).
+*@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · SmartFault</title>
+    @if (ViewData["WebFonts"] is not false)
+    {
+        <link rel="stylesheet" href="~/lib/fonts/fonts.css" />
+    }
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body style="@ViewData["BodyStyle"]">
+    @RenderBody()
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

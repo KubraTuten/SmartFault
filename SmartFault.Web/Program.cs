@@ -455,12 +455,12 @@ app.Use(async (context, next) =>
     var headers = context.Response.Headers;
     headers["Content-Security-Policy"] =
         "default-src 'self'; " +
-        $"script-src 'self' https://cdn.jsdelivr.net 'nonce-{nonce}'; " +
-        "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; " +
-        "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; " +
-        // images.unsplash.com: Login/Register marka panelindeki dekoratif fotoğraf
-        // (haritadan önce de vardı). İleride self-host edilirse bu kaynak kaldırılabilir.
-        "img-src 'self' data: https://tile.openstreetmap.org https://images.unsplash.com; " +
+        // Bootstrap, ikonlar, yazı tipleri, Chart.js ve giriş fotoğrafı wwwroot altında yereldir;
+        // dışarıdan yalnızca harita karoları (tile.openstreetmap.org) yüklenir.
+        $"script-src 'self' 'nonce-{nonce}'; " +
+        "style-src 'self' 'unsafe-inline'; " +
+        "font-src 'self'; " +
+        "img-src 'self' data: https://tile.openstreetmap.org; " +
         "connect-src 'self'; " +
         "frame-ancestors 'self'; " +
         "form-action 'self'; " +
