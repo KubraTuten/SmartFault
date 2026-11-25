@@ -31,8 +31,9 @@ Tarayıcı ──► SmartFault.Web (ASP.NET Core MVC) ──HTTP/JSON + JWT─�
 - **İş emri akışı:** Kabul, reddetme, bekletme, devam ettirme, devretme ve destek ekibi ekleme; personelin iş yüküne göre atama.
 - **Harita:** Leaflet haritası; Nominatim uyumlu bir geocoding sağlayıcısıyla (varsayılan LocationIQ) adres arama ve autocomplete.
 - **Arıza fotoğrafları:** Magic bytes ile doğrulanır, `wwwroot` dışında (`SmartFault.Web/storage/`) saklanır ve yalnızca yetki kontrolü yapan bir controller üzerinden sunulur.
-- **E-posta:** MailKit ile SMTP. SMTP ayarlanmamışsa e-postalar gönderilmez, uygulama loguna yazılır.
-- **Güvenlik:** Antiforgery token, Content Security Policy, rate limiting, reverse proxy için forwarded header desteği.
+- **Telefon numaraları:** Web ve API, telefon numarasını kaydetmeden önce E.164 biçimine (`+905XXXXXXXXX`) normalize eder ve ülke koduna göre doğrular. Varsayılan ülke Türkiye'dir. Geçersiz numarayla API'ye gelen istek 400 ile reddedilir.
+- **E-posta:** MailKit ile SMTP; gerçek bir sunucuyla (Gmail) denendi ve çalışıyor. Development ortamında SMTP ayarlanmamışsa e-postalar gönderilmez, uygulama loguna yazılır.
+- **Güvenlik:** Antiforgery token, Content Security Policy, rate limiting, reverse proxy için forwarded header desteği. Bootstrap, Bootstrap Icons, yazı tipleri, Chart.js ve görseller yereldir; Content Security Policy yalnızca harita karoları için `tile.openstreetmap.org` adresine izin verir.
 - **Loglama:** Serilog ile konsola ve günlük dönen dosyalara (`SmartFault.Web/logs/`) log; veri değiştiren her işlem için veritabanında denetim kaydı.
 - **Yapay zekâ sınıflandırması:** Yapay zekâ yalnızca kategori ve öncelik önerir, kararı her zaman operatör verir. Dış görüntü sınıflandırma servisi `SmartFault.Web/Services/IAiClassificationService.cs` arayüzüyle tanımlıdır ve henüz bağlı değildir.
 
@@ -88,7 +89,9 @@ açılmaz. Development ortamında SMTP yoksa e-postalar gönderilmez, uygulama l
 
 ### 4. Arıza kategorileri
 
-Kategorilerin uygulama içinde bir yönetim ekranı yoktur, SQL ile eklenir. `Diğer`
+Kategorilerin uygulama içinde bir yönetim ekranı yoktur, SQL ile eklenir. Arıza kaydı
+kategorisiz açılamaz: API, tabloda bulunmayan bir kategoriyle gelen arızayı "Geçersiz
+kategori" ile reddeder. Bu yüzden bu adım atlanırsa hiçbir arıza bildirilemez. `Diğer`
 kategorisinin adı kodda sabit olarak kullanılır (bu kategori seçilince daha ayrıntılı
 açıklama istenir), bu yüzden bu ad birebir aynı yazılmalıdır.
 
@@ -165,9 +168,10 @@ dotnet test SmartFault.Web/SmartFault.Web.sln
 ## Notlar
 
 - `SmartFault.Web/storage/` ve `SmartFault.Web/logs/` klasörleri çalışma sırasında uygulama tarafından oluşturulur ve depoya dahil edilmez.
+- Sayfaların kullandığı bütün dosyalar depodadır ve CDN kullanılmaz: Bootstrap 5.3.3, Bootstrap Icons 1.11.3, Chart.js 4.4.1, Leaflet ve jQuery doğrulama kütüphaneleri `SmartFault.Web/wwwroot/lib/`, IBM Plex Sans ile JetBrains Mono yazı tipleri `SmartFault.Web/wwwroot/lib/fonts/`, giriş sayfası fotoğrafı `SmartFault.Web/wwwroot/img/` altındadır. Uygulama internet bağlantısı olmadan da düzgün görünür; yalnızca harita karoları OpenStreetMap'ten yüklendiği için internet ister. Lisans dosyaları kütüphanelerin klasörlerindedir.
+- Giriş yapmamış kullanıcıların gördüğü sayfalar (giriş, kayıt, parola, misafir ve hata sayfaları) ortak `SmartFault.Web/Views/Shared/_AuthLayout.cshtml` düzenini kullanır.
 
 ## Geliştirme aşamasında
 
 - **Görüntü işleme ve yapay zekâ ile fotoğraftan arıza tahmini:** Arıza fotoğrafından kategori ve öncelik önerecek dış servis `SmartFault.Web/Services/IAiClassificationService.cs` arayüzüyle tanımlıdır, ancak henüz bir implementasyonu yoktur ve uygulamaya bağlı değildir. `appsettings.json` içindeki `AiApi` bölümü bu entegrasyon için ayrılmıştır.
 - **SMS ile telefon doğrulamalı giriş:** Planlanıyor; kod tarafında henüz bir çalışma yoktur.
-- **SMTP ile e-posta gönderiminin gerçek sunucuyla doğrulanması:** `SmartFault.Web/Services/SmtpEmailSender.cs` StartTls (587) ve SslOnConnect (465) bağlantılarını destekler, ancak şimdiye kadar yalnızca yerel, şifresiz bir test sunucusuyla denenmiştir. Gerçek bir e-posta sunucusuyla yapılandırılıp test edilmesi gerekiyor.
