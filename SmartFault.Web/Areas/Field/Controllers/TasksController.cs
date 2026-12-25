@@ -27,13 +27,13 @@ public class TasksController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldWorkOrderApi.GetAllAsync(token, HttpContext.RequestAborted);
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
         if (result.Result is null)
         {
@@ -52,13 +52,13 @@ public class TasksController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldWorkOrderApi.GetDetailsAsync(token, id, HttpContext.RequestAborted);
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
         if (result.NotFound)
         {
@@ -89,13 +89,13 @@ public class TasksController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldWorkOrderApi.GetCompletedAsync(token, page, HttpContext.RequestAborted);
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
         if (result.Result is null)
         {
@@ -117,13 +117,13 @@ public class TasksController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldWorkOrderApi.AddMaterialAsync(token, id, material, HttpContext.RequestAborted);
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
         if (result.NotFound)
         {
@@ -146,13 +146,13 @@ public class TasksController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldWorkOrderApi.AcceptAsync(token, id, HttpContext.RequestAborted);
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
         if (result.NotFound)
         {
@@ -175,13 +175,13 @@ public class TasksController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldWorkOrderApi.RejectAsync(token, id, reason, note, HttpContext.RequestAborted);
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
         if (result.NotFound)
         {
@@ -206,13 +206,13 @@ public class TasksController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldWorkOrderApi.HoldAsync(token, id, reason, note, HttpContext.RequestAborted);
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
         if (result.NotFound)
         {
@@ -233,13 +233,13 @@ public class TasksController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldWorkOrderApi.ResumeAsync(token, id, HttpContext.RequestAborted);
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
         if (result.NotFound)
         {
@@ -261,13 +261,13 @@ public class TasksController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldWorkOrderApi.AdvanceStatusAsync(token, id, HttpContext.RequestAborted);
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
         if (result.NotFound)
         {
@@ -288,13 +288,13 @@ public class TasksController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldWorkOrderApi.SaveNoteAsync(token, id, note, HttpContext.RequestAborted);
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
         if (result.NotFound)
         {

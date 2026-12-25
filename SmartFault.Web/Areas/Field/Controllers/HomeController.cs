@@ -28,7 +28,7 @@ public class HomeController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldApi.GetDashboardAsync(token, HttpContext.RequestAborted);
@@ -36,7 +36,7 @@ public class HomeController : Controller
         // Personel bulunamadı — Web'in orijinal davranışıyla AYNI: Login'e yönlendir.
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         if (result.Result is not FieldDashboardApiModel dashboard)
@@ -65,14 +65,14 @@ public class HomeController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldApi.ToggleAvailabilityAsync(token, HttpContext.RequestAborted);
 
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         if (!result.Success)
@@ -88,14 +88,14 @@ public class HomeController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldApi.GetMapAsync(token, HttpContext.RequestAborted);
 
         if (result.NoEmployee)
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         if (result.Result is not FieldMapApiModel map)
@@ -134,7 +134,7 @@ public class HomeController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         var result = await _fieldApi.GetProfileAsync(token, HttpContext.RequestAborted);
@@ -163,7 +163,7 @@ public class HomeController : Controller
         var token = await HttpContext.GetTokenAsync("access_token");
         if (string.IsNullOrEmpty(token))
         {
-            return RedirectToAction("Login", "Account");
+            return RedirectToAction("Login", "Account", new { area = "" });
         }
 
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phone))
