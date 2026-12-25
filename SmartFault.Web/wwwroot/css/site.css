@@ -197,7 +197,7 @@ body {
 .text-uppercase-label { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:#94a3b8; }
 
 /* ---------------------------------------------------------------- Phone field */
-.sf-phone-field .sf-phone-cc { flex:0 0 auto; }
+.sf-phone-field .sf-phone-cc { flex:0 0 auto; width:8.5rem; }
 @media (max-width:420px) {
   .sf-phone-field { flex-wrap:wrap; }
   .sf-phone-field .sf-phone-cc,

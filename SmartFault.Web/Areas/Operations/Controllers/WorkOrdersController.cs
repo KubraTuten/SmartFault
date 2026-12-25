@@ -66,7 +66,7 @@ public class WorkOrdersController : Controller
         ViewBag.Faults = formData.Faults;
         ViewBag.Employees = formData.Employees;
         // "Create work order" ikonuyla Fault Register'dan gelindiyse ilgili fault önceden seçili gelsin.
-        return View(new WorkOrder { FaultId = faultId ?? "" });
+        return View(new WorkOrder { FaultId = faultId ?? "", DueOn = DateTime.Today.AddDays(1).AddHours(17) });
     }
 
     [HttpPost]

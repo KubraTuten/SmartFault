@@ -460,7 +460,7 @@ app.Use(async (context, next) =>
         $"script-src 'self' 'nonce-{nonce}'; " +
         "style-src 'self' 'unsafe-inline'; " +
         "font-src 'self'; " +
-        "img-src 'self' data: https://tile.openstreetmap.org; " +
+        "img-src 'self' data: blob: https://tile.openstreetmap.org; " +
         "connect-src 'self'; " +
         "frame-ancestors 'self'; " +
         "form-action 'self'; " +
